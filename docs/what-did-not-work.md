@@ -38,12 +38,42 @@ that and the 8-bit projections 25%, in kernels that the port's authors had alrea
 
 ## Two traps for measuring
 
-- If the Neural Engine stalls, the GPU works alone for a minute. A test that runs meanwhile looks slow, or too
+- If another program holds the Neural Engine, the GPU works alone for 10 seconds or more. A test that runs meanwhile looks slow, or too
   precise. Look for `offload paused` in the log and repeat the run.
 - macOS starts photo analysis and Spotlight work when the Mac seems idle. Take turns between the builds, and run the
   old one again at the end.
 
+## Neural Engine stalls
+
+The cause is in the README. Two changes did not help:
+
+| Tried | Result |
+| --- | --- |
+| Queueing two layers of work ahead instead of the whole command | Three stalls in four minutes, the same as before. |
+| Only a shorter time limit (0.4 s instead of 2 s) | 15 and 14 requests over 3 s, against 10 and 12. The wait was in handing over the work, which the limit did not cover. Patch 11 hands it over from a thread of its own. |
+
+## The CPU's matrix unit (AMX)
+
+Measured, not built. With 8 threads it does the shared expert of 2,048 rows in 8.0 ms (1.6 TFLOPS), and running it 40% of the
+time did not slow the engine down. But the GPU needs only about 1.6 ms per layer for the same work, so prefill could
+gain about 4% at best, before the cost of passing the data back and forth.
+
+## Attention on very long prompts
+
+Measured, not built. The share of GPU time that attention takes when reading real text (documents and code):
+
+| Prompt tokens | Share | Milliseconds per 2,048 tokens and layer |
+| ---: | ---: | ---: |
+| 8,000 | 9% | 18 |
+| 30,000 | 13% | 28 |
+| 60,000 | 15% | 32 |
+| 180,000 | 17% | 39 |
+
+A token attends to at most about 2,048 earlier ones, so the cost levels off. The kernel reads the blocks that any of
+eight neighbouring tokens wants. Reading them for each token alone would do less arithmetic but more memory traffic.
+By estimate that saves about 6% of the whole at 180,000 tokens and nothing at 8,000.
+
 ## Not tried
 
-The CPU's matrix unit (AMX), sparse attention on very long prompts, and High Power Mode
+High Power Mode
 (`sudo pmset -c powermode 2`). All figures are in the default power mode, on a 67 W charger.

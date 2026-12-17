@@ -5,7 +5,7 @@ a second** and answers written at about **108**. Long prompts are read 24 to 31%
 from, because the Neural Engine and the GPU work at the same time.
 
 The engine is [Splash](https://github.com/incoai/splash) by Inco, in
-[Erik Paperniuk's port to M1 and M2](https://github.com/paperniuk/splash). This repository holds ten patches for that
+[Erik Paperniuk's port to M1 and M2](https://github.com/paperniuk/splash). This repository holds eleven patches for that
 port, the settings to run it with, the measurements, and [what did not work](docs/what-did-not-work.md). It is not an
 official release of either project.
 
@@ -96,6 +96,7 @@ Engine has room for more of the work (the Q and K projections).
 | 08 | this recipe | Whole pieces pair only after a minute without concurrent requests |
 | 09 | this recipe | Q and K on the Neural Engine: 6 to 7% more on long prompts |
 | 10 | this recipe | Mid-length prompts as two halves: 8 to 17% more |
+| 11 | this recipe | When another program holds the Neural Engine, the GPU takes over after 0.4 s |
 
 The four pull requests were open when this was made. If they are merged, the port will already hold patches 01 to 04.
 
@@ -118,10 +119,29 @@ benchmark of answer quality was run. For the GPU's own result, start with `SPLAS
 
 - **Several requests at once gain less.** Two whole pieces pair only when one request has had the engine to itself for
   a minute, so that a short request does not have to wait behind a long one.
-- **The Neural Engine sometimes stalls.** It happened four times in an evening of heavy tests and once in a night
-  of normal use, and the cause is not known. The request then takes about two seconds longer, the GPU redoes the work, and the Neural Engine comes back
-  after a minute. The answer is not affected.
+- **Apple Intelligence can hold up a request.** See the next part. The answer is not affected.
 - **`--verify-rows all` is not worth it.** It is no faster alone and 14% slower with four requests.
+
+## Turn Apple Intelligence off if you can
+
+On the M1 all programs share about 3.5 GB of address space on the Neural Engine. This engine takes 1.1 to 1.2 GB of
+it. When macOS loads its own language model, for example to suggest replies to a message, that needs about 1 GB more.
+If there is no room, Apple's driver keeps the Neural Engine locked for about three seconds at a time. This was read
+from the system log: all seven stalls looked at came while Apple's model service was active, and five quiet periods
+showed no such activity.
+
+Patch 11 limits the damage. Here Apple's model was asked something about every 15 to 20 seconds, with prompts of
+1,500 to 2,200 tokens, two runs of four minutes each:
+
+| | Requests over 3 s | Slowest | Requests done |
+| --- | ---: | ---: | ---: |
+| Patches 01 to 10 | 12 and 12 | 14.1 and 11.7 s | 96 and 108 |
+| With patch 11 | 5 and 5 | 4.5 and 4.3 s | 132 and 132 |
+| GPU alone (one run) | 0 | 2.3 s | 135 |
+
+The Neural Engine is tried again after 10 seconds, and after longer if it is still held. With nothing else using it,
+speed and answers are the same as without the patch. Patch 11 does not stop Apple's model from loading. Switching off
+Apple Intelligence (System Settings, Apple Intelligence & Siri) should remove this source, but that was not tested.
 
 ## Credits and license
 
@@ -131,4 +151,4 @@ by [Unsloth](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF). The patches cha
 the Apache License 2.0, and so is this repository ([LICENSE](LICENSE)). Splash's third-party notices come with the
 source that `setup.sh` gets.
 
-Patches 05 to 10, the scripts and this text were written with Claude Code.
+Patches 05 to 11, the scripts and this text were written with Claude Code.

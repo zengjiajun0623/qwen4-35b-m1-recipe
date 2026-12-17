@@ -3,7 +3,7 @@
 # Usage: ./setup.sh [folder]   (default: ./splash)
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); dir=${1:-$here/splash}
-base=9fbac1eeda90a5836629f0e8c01a4c333bb0d211 tree=ff36990322c2d1ff3dd653b59f71fe3f402ab174
+base=9fbac1eeda90a5836629f0e8c01a4c333bb0d211 tree=120db7542c7a9da3b4adf5c548012dad3ef15472
 [ "$(uname -s)-$(uname -m)" = Darwin-arm64 ] || { echo "This needs a Mac with Apple silicon."; exit 1; }
 chip=$(sysctl -n machdep.cpu.brand_string)
 case $chip in *M1*|*M2*) ;; *) echo "$chip: this is for M1 and M2. On M3 and newer use the official Splash: https://github.com/incoai/splash"; exit 1;; esac

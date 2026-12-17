@@ -1,0 +1,271 @@
+diff --git a/dev/tests/engine/handoff_test.mm b/dev/tests/engine/handoff_test.mm
+index b92ba09aa74e941c43cadd54e386ceb02a30df69..459f1c44a9315f4bcb5bf50cf4623204d281d9c1 100644
+--- a/dev/tests/engine/handoff_test.mm
++++ b/dev/tests/engine/handoff_test.mm
+@@ -327,6 +327,31 @@ void hostJoins(MetalBackend &backend) {
+   }
+   late(true);
+   require(!cancelled(), "a late report revived a retired join");
++  // An agent that holds a start past the bound fails the join at the bound,
++  // neither queue() nor a later job waits for it, and the handoff is idle
++  // only once the start has returned.
++  {
++    std::atomic<bool> returned = false;
++    std::atomic<uint32_t> starts = 0;
++    {
++      ane::Handoff handoff(backend, kBound, ane::Handoff::Join::Host);
++      const auto job = [&] {
++        const uint64_t ready = handoff.next(), done = handoff.next();
++        handoff.queue(ready, done, [&](const SharedEvent &, uint64_t, uint64_t, ane::Handoff::Report report) {
++          ++starts;
++          std::this_thread::sleep_for(4 * kBound);
++          returned = true;
++          report(true);
++        });
++        return handoff.hostJoin(done);
++      };
++      const auto held = job(), behind = job();
++      require(!returned, "queue() waited for a start the agent holds");
++      require(!held() && !returned && handoff.retired(), "a held start passed its join, or held it past the bound");
++      require(!behind() && !handoff.finish() && !handoff.idle(), "a handoff with a held start is idle");
++    }
++    require(returned && starts == 1, "a handoff ended before its held start returned, or started the job behind it");
++  }
+   std::cout << "PASS host joins wait for the report and survive cancellation\n";
+ }
+ 
+diff --git a/runtime/ane/Handoff.hpp b/runtime/ane/Handoff.hpp
+index 5bb7df2d93108c9f216970e67a0da348a950e331..ed7467b9cc9d5187079e2cba731d92a7bd1af7c0 100644
+--- a/runtime/ane/Handoff.hpp
++++ b/runtime/ane/Handoff.hpp
+@@ -46,7 +46,7 @@ public:
+   enum class Join { Metal, Host };
+   Handoff(metal::MetalBackend &backend, AwakeClock::duration bound, Join join = Join::Metal);
+   // Retires the handoff and waits at most one bound for the agent to report
+-  // the jobs it started. A job it never reports keeps what it references
++  // the jobs it started, and for a start still with it. A job it never reports keeps what it references
+   // itself: the Neural Engine's requests hold the surfaces they read and
+   // write.
+   ~Handoff();
+@@ -59,7 +59,10 @@ public:
+   // encoded. A retired Metal handoff has already signalled it.
+   [[nodiscard]] uint64_t next();
+ 
+-  // Starts a job through `start`, which this call does not keep. A job that
++  // Starts a job through `start`, which this call does not keep. With host
++  // joins, `start` runs on a queue of the handoff's own, in the order of the
++  // calls, and what it uses must outlive the handoff: an agent that holds a
++  // start for seconds then fails the job's join at its bound. A job that
+   // cannot start, or one queued once retired, has failed: this never throws
+   // for the agent's faults.
+   void queue(uint64_t ready, uint64_t done, const Start &start);
+@@ -86,8 +89,8 @@ public:
+   void retire(std::string reason);
+ 
+   [[nodiscard]] bool retired() const;
+-  // Whether the agent has reported every job it started, so that none of
+-  // them still runs.
++  // Whether every start has returned and the agent has reported every job it
++  // started, so that none of them still runs.
+   [[nodiscard]] bool idle() const;
+   // Why the handoff retired, the first failure's; empty until it does.
+   [[nodiscard]] std::string reason() const;
+diff --git a/runtime/ane/Handoff.mm b/runtime/ane/Handoff.mm
+index c592d846f68ed66d35143b05bf855e9b8af830df..b8d94fe05c635fea66808a30b9dadf0b4dad21c6 100644
+--- a/runtime/ane/Handoff.mm
++++ b/runtime/ane/Handoff.mm
+@@ -39,7 +39,11 @@ std::string seconds(AwakeClock::duration duration) {
+ 
+ struct Handoff::State final {
+   State(metal::SharedEvent event, AwakeClock::duration bound, Join join)
+-      : event(std::move(event)), bound(bound), join(join) {}
++      : event(std::move(event)), bound(bound), join(join) {
++    if (join == Join::Host)
++      starts = dispatch_queue_create(
++          "splash.ane.starts", dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_USER_INTERACTIVE, 0));
++  }
+ 
+   // Retires with `why` unless already retired, and raises the event to the
+   // highest value allocated for a Metal wait. Under `mutex`.
+@@ -115,6 +119,12 @@ struct Handoff::State final {
+   std::unordered_map<uint64_t, Job> jobs;
+   // The jobs of any command the agent started and has not reported.
+   std::unordered_set<uint64_t> outstanding;
++  // Host joins: the queue that gives the agent its jobs, so that a start the
++  // agent's driver holds for seconds (AneMixer's kHandoffBound) leaves the
++  // host step to its join's bound, and the starts given to it that have not
++  // returned.
++  dispatch_queue_t starts = nullptr;
++  uint32_t starting = 0;
+   bool retired = false;
+   std::string reason;
+ };
+@@ -127,6 +137,9 @@ Handoff::~Handoff() {
+     cancel("the handoff ended");
+   } catch (...) {
+   }
++  // A start still with the agent uses what its caller owns: the program and
++  // its binding. Those after it see the handoff retired.
++  if (state_->starts) dispatch_sync(state_->starts, ^{});
+ }
+ 
+ const metal::SharedEvent &Handoff::event() const noexcept { return state_->event; }
+@@ -149,6 +162,39 @@ void Handoff::queue(uint64_t ready, uint64_t done, const Start &start) {
+     state_->jobs.emplace(id, Job{});
+     state_->outstanding.insert(id);
+   }
++  if (state_->starts) {
++    {
++      std::lock_guard lock(state_->mutex);
++      ++state_->starting;
++    }
++    dispatch_async(state_->starts, [state = state_, start, ready, done, id] {
++      std::string failure;
++      bool retired;
++      {
++        std::lock_guard lock(state->mutex);
++        retired = state->retired;
++      }
++      if (!retired) {
++        try {
++          start(state->event, ready, done, [state, id](bool success) { State::reported(state, id, success); });
++          state->event.notify(ready, [state, id] { State::reached(state, id); });
++        } catch (const std::exception &error) {
++          failure = std::string("an evaluation could not start: ") + error.what();
++        } catch (...) {
++          failure = "an evaluation could not start";
++        }
++      }
++      std::lock_guard lock(state->mutex);
++      --state->starting;
++      if (retired || !failure.empty()) {
++        state->outstanding.erase(id);
++        if (const auto job = state->jobs.find(id); job != state->jobs.end())
++          state->fail(job->second.phase, std::move(failure));
++      }
++      state->changed.notify_all();
++    });
++    return;
++  }
+   std::string failure;
+   try {
+     start(state_->event, ready, done,
+@@ -215,7 +261,7 @@ void Handoff::cancel(std::string reason) {
+   // backend keeps those buffers and its submission alive after the throw.
+   if (state.join == Join::Host && !backend_.commandInFlight()) state.event.signal(state.value);
+   state.jobs.clear();
+-  state.changed.wait_until(lock, AwakeClock::now() + state.bound, [&] { return state.outstanding.empty(); });
++  state.changed.wait_until(lock, AwakeClock::now() + state.bound, [&] { return state.outstanding.empty() && !state.starting; });
+ }
+ 
+ void Handoff::retire(std::string reason) {
+@@ -230,7 +276,7 @@ bool Handoff::retired() const {
+ 
+ bool Handoff::idle() const {
+   std::lock_guard lock(state_->mutex);
+-  return state_->outstanding.empty();
++  return state_->outstanding.empty() && !state_->starting;
+ }
+ 
+ std::string Handoff::reason() const {
+diff --git a/runtime/ops/AneMixer.cpp b/runtime/ops/AneMixer.cpp
+index b04a20e7184e0f3981b8ccd7af7d0e4685c89799..d4b67ed66e234aedffd7642fd0b095c484a3dbeb 100644
+--- a/runtime/ops/AneMixer.cpp
++++ b/runtime/ops/AneMixer.cpp
+@@ -18,13 +18,21 @@ namespace {
+ 
+ using Element = ane::Surface::Element;
+ 
+-constexpr auto kHandoffBound = std::chrono::seconds(2);
+-static_assert(kHandoffBound < supervision::kGpuWaitLimit);
++// An evaluation takes 4 to 9 ms, and up to 240 ms beside another process's.
++// One that has not reported by this bound waits for the driver: when a model
++// another process loads finds no room in the Neural Engine's address space
++// (3.5 GiB on M1, shared by all processes), the driver holds the lock every
++// evaluation needs for a fixed 3 s. The GPU redoes the command in less.
++constexpr AwakeClock::duration kHandoffBound = std::chrono::milliseconds(400);
++constexpr AwakeClock::duration kHandoffBoundLimit = std::chrono::seconds(4);
++static_assert(kHandoffBoundLimit < supervision::kGpuWaitLimit);
+ // The first wait before a stalled offload runs again, the longest, and how
+-// long after a stall the next one counts as another of the same trouble.
+-constexpr AwakeClock::duration kRetryWait = std::chrono::minutes(1);
++// soon after it ran again a stall counts as more of the same trouble and
++// doubles the wait: a Neural Engine that stays stuck backs off, one another
++// process takes now and then does not.
++constexpr AwakeClock::duration kRetryWait = std::chrono::seconds(10);
+ constexpr AwakeClock::duration kRetryWaitLimit = std::chrono::minutes(30);
+-constexpr AwakeClock::duration kRetryForget = std::chrono::hours(2);
++constexpr AwakeClock::duration kRetryForget = std::chrono::seconds(20);
+ constexpr auto kProgramLimit = std::chrono::seconds(210);
+ constexpr auto kReloadLimit = std::chrono::seconds(10);
+ constexpr auto kPermitCount = AneMixer::kMostInFlight + 1u;
+@@ -32,12 +40,18 @@ constexpr auto kPermitCount = AneMixer::kMostInFlight + 1u;
+ // before the one the step writes (EventStep::beside).
+ constexpr uint64_t kPermitStride = 128;
+ 
+-// SPLASH_ANE_MIXER_BOUND_MS shortens the bound until the second stall, to
+-// exercise the recovery.
++// SPLASH_ANE_MIXER_BOUND_MS sets another bound, and SPLASH_ANE_MIXER_RETRY_S
++// another first wait, to exercise the recovery and compare.
+ AwakeClock::duration handoffBound() noexcept {
+   const char *text = std::getenv("SPLASH_ANE_MIXER_BOUND_MS");
+   const long value = text ? std::strtol(text, nullptr, 10) : 0;
+-  return value > 0 ? std::min<AwakeClock::duration>(std::chrono::milliseconds(value), kHandoffBound) : kHandoffBound;
++  return value > 0 ? std::min<AwakeClock::duration>(std::chrono::milliseconds(value), kHandoffBoundLimit) : kHandoffBound;
++}
++
++AwakeClock::duration firstRetryWait() noexcept {
++  const char *text = std::getenv("SPLASH_ANE_MIXER_RETRY_S");
++  const long value = text ? std::strtol(text, nullptr, 10) : 0;
++  return value > 0 ? std::min<AwakeClock::duration>(std::chrono::seconds(value), kRetryWaitLimit) : kRetryWait;
+ }
+ 
+ uint64_t alignUp(uint64_t bytes) noexcept { return (bytes + 16383ULL) & ~16383ULL; }
+@@ -656,8 +670,9 @@ void AneMixer::queue(const Job &job, uint32_t slot) {
+   const ane::Program::Binding &binding =
+       (job.part == Part::QueryKey ? bindingsC_ : job.part == Part::Gate ? bindingsB_ : bindingsA_).at(slot).at(job.evalIndex).at(job.layer);
+   handoff_->queue(job.ready, job.done,
+-                 [&](const metal::SharedEvent &event, uint64_t wait, uint64_t signal, ane::Handoff::Report report) {
+-                   program_->enqueue(binding, event, wait, signal, std::move(report));
++                 [program = program_.get(), &binding](const metal::SharedEvent &event, uint64_t wait, uint64_t signal,
++                                                      ane::Handoff::Report report) {
++                   program->enqueue(binding, event, wait, signal, std::move(report));
+                  });
+ }
+ 
+@@ -673,17 +688,16 @@ void AneMixer::warnStopped() {
+ 
+ void AneMixer::stalled() {
+   const AwakeClock::time_point now = AwakeClock::now();
+-  const bool again = lastStall_ && now - *lastStall_ < kRetryForget;
+-  retryWait_ = again ? std::min(retryWait_ * 2, kRetryWaitLimit) : kRetryWait;
+-  lastStall_ = now;
++  const bool again = resumedAt_ && now - *resumedAt_ < kRetryForget;
++  retryWait_ = again ? std::min(retryWait_ * 2, kRetryWaitLimit) : firstRetryWait();
+   retryAt_ = now + retryWait_;
+ }
+ 
+ void AneMixer::recover(bool waited) {
+   if (!retryAt_ || (!waited && AwakeClock::now() < *retryAt_) || !handoff_->idle()) return;
+   retryAt_.reset();
+-  handoff_.emplace(backend_, retryWait_ > kRetryWait ? AwakeClock::duration(kHandoffBound) : handoffBound(),
+-                   ane::Handoff::Join::Host);
++  resumedAt_ = AwakeClock::now();
++  handoff_.emplace(backend_, handoffBound(), ane::Handoff::Join::Host);
+   warned_ = false;
+   logLine("Neural Engine mixer offload runs again after a pause");
+ }
+diff --git a/runtime/ops/AneMixer.hpp b/runtime/ops/AneMixer.hpp
+index b7c898da152e6c13e0ef5c0508d23cd3640025d3..43a378e509c5ad26b3f27bac43afd00d7787f410 100644
+--- a/runtime/ops/AneMixer.hpp
++++ b/runtime/ops/AneMixer.hpp
+@@ -263,7 +263,8 @@ private:
+   uint64_t restoreBytes_ = 0;
+   // When a stalled offload may run again; none when it runs or stopped for good.
+   std::optional<AwakeClock::time_point> retryAt_;
+-  std::optional<AwakeClock::time_point> lastStall_;
++  // When it last ran again after a stall.
++  std::optional<AwakeClock::time_point> resumedAt_;
+   AwakeClock::duration retryWait_{};
+   // Destroyed first: waits for any in-flight ANE evaluations before freeing surfaces/programs.
+   // A recovery replaces it, since a handoff retires for its life.
