@@ -35,7 +35,9 @@ So against llama.cpp this reads prompts 1.4 to 2 times as fast, against MLX 1.8 
 - Splash always writes with a draft model (Inco's DFlash2, speculative decoding that keeps the target's output
   distribution); it has no switch to turn it off. llama.cpp and MLX ran without a draft, as they do by default. The
   writing column is therefore engine plus draft, not kernels alone: the prompt columns are the like-for-like part.
-- llama.cpp turned flash attention off for this model ("Flash Attention over K/V rows not supported").
+- llama.cpp turns flash attention off for this model on Metal ("Flash Attention over K/V rows not supported"),
+  even with `-fa on`: a run with `-fa on -b 2048 -ub 2048` logged the same and gave the same speeds (626 to 653
+  tok/s, writing 44.8).
 - mlx-vlm's own log agrees with the client-side timing (about 507 tok/s at 548 tokens).
 - MLX's 4-bit is a different quantization from the GGUF (affine 4-bit, group 64, gates in 8-bit). Its quality
   was not compared here.
