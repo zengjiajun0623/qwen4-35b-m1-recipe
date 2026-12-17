@@ -29,6 +29,9 @@ So against llama.cpp this reads prompts 1.4 to 2 times as fast, against MLX 1.8 
 | llama.cpp | release b13418 (macOS arm64 build), `-ngl 99 -c 65536 --parallel 1 --jinja` | the same GGUF |
 | MLX | mlx-vlm 0.8.5 server (MLX 0.32.5) | `lmstudio-community/Qwen4-35B-A3B-MLX-4bit` |
 
+- These were the newest releases on the test day: llama.cpp b13418 was its latest build when it ran (the 15 builds
+  after it that day change no Metal code), mlx-vlm 0.8.5 and MLX 0.32.5 the latest on PyPI. The desktop apps built on
+  these engines (LM Studio, Ollama, oMLX) were not measured: each ships its own, usually older, build of them.
 - Splash always writes with a draft model (Inco's DFlash2, speculative decoding that keeps the target's output
   distribution); it has no switch to turn it off. llama.cpp and MLX ran without a draft, as they do by default. The
   writing column is therefore engine plus draft, not kernels alone: the prompt columns are the like-for-like part.
