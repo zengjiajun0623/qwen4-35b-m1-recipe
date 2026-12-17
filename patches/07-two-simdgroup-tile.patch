@@ -1,0 +1,512 @@
+diff --git a/dev/tests/engine/gguf_projection_test.mm b/dev/tests/engine/gguf_projection_test.mm
+index c4ee581b54e1140d74d864b6bdd7eaa929f47141..890ea9bc40d882408b79921935f208e99f6f0dcb 100644
+--- a/dev/tests/engine/gguf_projection_test.mm
++++ b/dev/tests/engine/gguf_projection_test.mm
+@@ -1630,6 +1630,138 @@ void prefillSplit(MetalBackend &backend, const Linear &linear) {
+           "unwritten tail rows, counters reset to 0");
+ }
+ 
++// The output bytes of a prefill plan over buffers that end at its rows, and whether its segments ran the pair tile.
++std::vector<uint8_t> pairBytes(MetalBackend &backend, const Linear &linear, const LinearPlan &plan, const Projection &p,
++                               const std::vector<uint16_t> &inputs, const std::vector<uint16_t> &aux, bool pair,
++                               const std::string &name, const char *tilePrefix = "gguf_prefill_mma_pair_") {
++  const auto buffer = [&](uint64_t bytes, const void *from) {
++    splash::metal::MetalBuffer b = backend.allocateBuffer(bytes, splash::metal::BufferStorage::Shared, "pair tile operand");
++    if (from) std::memcpy(b.contents(), from, bytes);
++    else std::memset(b.contents(), 0x5A, bytes);
++    return b;
++  };
++  const uint64_t bytes = uint64_t{plan.storageRows() + 3} * p.outputSize *
++                         (plan.destination() == FloatOutput::Float32 ? sizeof(float) : sizeof(uint16_t));
++  splash::ops::LinearBuffers b;
++  b.input = buffer(inputs.size() * 2, inputs.data());
++  b.output = buffer(bytes, nullptr);
++  if (plan.workload().epilogue == LinearEpilogue::Residual) b.residual = buffer(aux.size() * 2, aux.data());
++  if (plan.workload().epilogue == LinearEpilogue::UpWithGate) b.gateScratch = buffer(aux.size() * 2, aux.data());
++  const splash::ops::LinearScratchSize scratch = plan.scratchSize();
++  splash::metal::MetalBuffer partials, counters;
++  if (scratch.partials) {
++    b.scratch.partials = buffer(scratch.partials, nullptr);
++    partials = b.scratch.partials;
++  }
++  if (scratch.counters) {
++    b.scratch.counters = buffer(scratch.counters, nullptr);
++    std::memset(b.scratch.counters.contents(), 0, scratch.counters);
++    counters = b.scratch.counters;
++  }
++  splash::metal::CommandGraph graph;
++  static_cast<void>(linear.add(graph, b, p, plan));
++  uint32_t pairs = 0, taken = 0;
++  for (const QuantizedSegment &s : p.blocks().segments) taken += s.formatId != GGUF_FMT_AF4G64;
++  for (const auto &dispatch : graph.dispatches()) pairs += dispatch.pipelineName.starts_with(tilePrefix);
++  if (pairs != (pair ? taken : 0)) fail(name + ": ran " + std::to_string(pairs) + " pair dispatches");
++  static_cast<void>(backend.submitCommandAsync(graph.dispatches()).wait());
++  const auto *out = static_cast<const uint8_t *>(b.output.contents());
++  return {out, out + bytes};
++}
++
++// Apple7/8's pair tile (gguf_prefill_mma_pair_*, LinearGguf.cpp takesPairTile) against the 64-column tile it stands in
++// for: the whole output buffer bitwise equal, the rows past a chunk left alone, at chunks that end anywhere in a 64-row
++// tile (1 to 64 rows in the last), each epilogue, into bf16 and fp32, and segments of several formats beside padding. The
++// rule counts threadgroups a core, so one core takes the pair tile and very many the other. Each runs several times, as
++// a stage read before its barrier would only differ now and then.
++void prefillPair(MetalBackend &backend) {
++  const auto linearOf = [&](uint32_t cores) {
++    DeviceCapabilities capabilities = backend.capabilities();
++    capabilities.gpuCoreCount = cores;
++    return Linear(capabilities, Int8Activations::Off, StepKind::Prefill);
++  };
++  const Linear pair = linearOf(1), wide = linearOf(1u << 20);
++  constexpr uint32_t kRows[] = {33, 40, 63, 64, 65, 72, 95, 96, 97, 127, 128, 136, 168, 300, 1409};
++  constexpr uint32_t kRepeats = 3, kK = 1024;
++  const Tensor a = tensor(backend, Q80, 1024, kK), b = tensor(backend, Q4K, 1024, kK), c = tensor(backend, Q5K, 1024, kK),
++               d = tensor(backend, Q6K, 1024, kK), e = tensor(backend, Fmt(GGUF_FMT_AF4G64), 1024, kK);
++  uint32_t compared = 0;
++  for (const std::vector<const Tensor *> &parts :
++       {std::vector{&a}, std::vector{&b}, std::vector{&c}, std::vector{&d}, std::vector{&a, &e, &c}}) {
++    const uint32_t covered = segmentColumns(parts);
++    Projection p = projection(parts, parts.size() > 1 ? covered + kPadding : covered);
++    for (const LinearEpilogue epilogue : {LinearEpilogue::None, LinearEpilogue::Residual, LinearEpilogue::UpWithGate})
++      for (const uint32_t rows : kRows) {
++        if (parts.size() > 1 && epilogue != LinearEpilogue::None) continue;
++        const std::vector<float> x = activations(Inputs::Dense, rows, kK);
++        const std::vector<float> auxiliary = epilogue == LinearEpilogue::Residual
++            ? residuals(rows, p.outputSize) : activations(Inputs::Dense, rows, p.outputSize);
++        for (const FloatOutput destination : {FloatOutput::BFloat16, FloatOutput::Float32}) {
++          if (destination == FloatOutput::Float32 && epilogue != LinearEpilogue::None) continue;
++          p.destination = destination;
++          const LinearPlan plan = Linear::plan({{p.outputSize, kK}, rows, epilogue},
++                                               {.tile = LinearTile::GgufPrefill, .mmaPrefill = true}, destination);
++          const std::vector<uint16_t> inputs = storageRows(x, kK, rows, plan.storageRows()),
++                                      aux = storageRows(auxiliary, p.outputSize, rows, plan.storageRows());
++          const std::string name = std::string("pair tile, ") + fmtName(parts.front()->format) + "x" +
++                                   std::to_string(parts.size()) + " " + epilogueName(epilogue) + " R=" +
++                                   std::to_string(rows) + (destination == FloatOutput::Float32 ? " fp32" : "");
++          const std::vector<uint8_t> expected = pairBytes(backend, wide, plan, p, inputs, aux, false, name);
++          for (uint32_t repeat = 0; repeat < kRepeats; ++repeat)
++            if (pairBytes(backend, pair, plan, p, inputs, aux, true, name) != expected)
++              fail(name + ": differs from the 64-column tile's");
++          ++compared;
++        }
++      }
++  }
++  section("prefill pair tile (Apple7/8): Q8_0, Q4_K, Q5_K and Q6_K 1024x1024 and a segment each of Q8_0, AF4G64 and Q5_K, " +
++          std::to_string(compared) + " chunks of 33 to 1409 rows, " + std::to_string(kRepeats) +
++          " runs each, bitwise the 64-column tile's");
++}
++
++// The pair tile's split kernels (gguf_prefill_mma_pair_split_*, LinearGguf.cpp addGgufPrefill) against the 64-column
++// split tile: bitwise equal over several splits of K, rows ending anywhere in a 64-row tile.
++void prefillPairSplit(MetalBackend &backend) {
++  const auto linearOf = [&](uint32_t cores) {
++    DeviceCapabilities capabilities = backend.capabilities();
++    capabilities.gpuCoreCount = cores;
++    return Linear(capabilities, Int8Activations::Off, StepKind::Prefill);
++  };
++  const Linear pair = linearOf(1), wide = linearOf(1u << 20);
++  constexpr uint32_t kRows[] = {65, 96, 127, 128, 129, 300, 1409};
++  constexpr uint32_t kRepeats = 2, kK = 2048, kN = 256, kSplits = 8;
++  const Tensor a = tensor(backend, Q80, kN, kK), b = tensor(backend, Q4K, kN, kK), c = tensor(backend, Q5K, kN, kK),
++               d = tensor(backend, Q6K, kN, kK);
++  uint32_t compared = 0;
++  for (const std::vector<const Tensor *> &parts :
++       {std::vector{&a}, std::vector{&b}, std::vector{&c}, std::vector{&d}}) {
++    const uint32_t covered = segmentColumns(parts);
++    for (const LinearEpilogue epilogue : {LinearEpilogue::None, LinearEpilogue::Residual})
++      for (const uint32_t rows : kRows) {
++        Projection p = projection(parts, covered);
++        const std::vector<float> x = activations(Inputs::Dense, rows, kK);
++        const std::vector<float> auxiliary = epilogue == LinearEpilogue::Residual
++            ? residuals(rows, p.outputSize) : activations(Inputs::Dense, rows, p.outputSize);
++        p.destination = FloatOutput::BFloat16;
++        const LinearPlan plan = Linear::plan({{p.outputSize, kK}, rows, epilogue},
++                                             {.tile = LinearTile::GgufPrefill, .splits = kSplits, .mmaPrefill = true},
++                                             p.destination);
++        const std::vector<uint16_t> inputs = storageRows(x, kK, rows, plan.storageRows()),
++                                    aux = storageRows(auxiliary, p.outputSize, rows, plan.storageRows());
++        const std::string name = std::string("pair split, ") + fmtName(parts.front()->format) + " " +
++                                 epilogueName(epilogue) + " R=" + std::to_string(rows);
++        const std::vector<uint8_t> expected =
++            pairBytes(backend, wide, plan, p, inputs, aux, false, name, "gguf_prefill_mma_pair_split_");
++        for (uint32_t repeat = 0; repeat < kRepeats; ++repeat)
++          if (pairBytes(backend, pair, plan, p, inputs, aux, true, name, "gguf_prefill_mma_pair_split_") != expected)
++            fail(name + ": differs from the split 64-column tile's");
++        ++compared;
++      }
++  }
++  section("prefill pair split tile (Apple7/8): Q8_0, Q4_K, Q5_K and Q6_K 256x2048, " + std::to_string(compared) +
++          " chunks of 65 to 1409 rows at " + std::to_string(kSplits) + " splits, bitwise the 64-column split tile's");
++}
++
+ // The vocabulary head runs on the MMA prefill tiles past 56 rows of a decode
+ // step (decodePasses below them). Check both stores through the production
+ // planner with a segmented projection.
+@@ -2936,6 +3068,8 @@ int main(int argc, char **argv) {
+           mmaFloatOutput(backend);
+         }
+       }
++      if (wants("pair") && backend.capabilities().appleGpuFamily < 9) prefillPair(backend);
++      if (wants("pairsplit") && backend.capabilities().appleGpuFamily < 9) prefillPairSplit(backend);
+       if (wants("leading")) leadingInputs(backend, linear);
+       if (wants("row-views")) rowViews(backend, linear);
+       if (wants("split-visibility")) {
+diff --git a/runtime/metal/kernels/common/gguf_mma_tile.h b/runtime/metal/kernels/common/gguf_mma_tile.h
+index ed895a9852ca297fbebf0dfae1dbc071b871e80b..2938f1e9f22b50c753fc0b0a70acdf2b88fde8e0 100644
+--- a/runtime/metal/kernels/common/gguf_mma_tile.h
++++ b/runtime/metal/kernels/common/gguf_mma_tile.h
+@@ -365,4 +365,177 @@ inline void prefill_tile_split(device const bfloat *x, device uchar *w0, device
+   split_release(counter, thread_index);
+ }
+ 
++// fn(integral_constant<uint, I>{}) for I in [0, N), unrolled by the front end. The loops above leave their unrolling to the
++// GPU's compiler, which keeps an accumulator it does not unroll in thread memory (2 to 5 times the time on an M1 Max).
++template <uint N, uint I = 0, class Fn> __attribute__((always_inline)) inline void unrolled(Fn fn) {
++  if constexpr (I < N) {
++    fn(integral_constant<uint, I>{});
++    unrolled<N, I + 1>(fn);
++  }
++}
++
++// acc += the 32-input group at k0 of 32 rows from x on times a simdgroup's columns in `stage`, where a column holds the
++// eight elements lane (fm, fn) of A takes over the four steps side by side, from 4 fn on (prefill_stage_group).
++__attribute__((always_inline)) inline void prefill_multiply(device const bfloat *x, uint input_size, uint k0,
++                                                            sgmatrix::Lane l, threadgroup const half *stage,
++                                                            thread float2 (&acc)[FN][kPrefillSimdgroupRows / 8]) {
++  constexpr uint FM = kPrefillSimdgroupRows / 8;
++  uint2 v[FM][2];
++  const uint k = k0 + 4 * (l.fm >> 1) + 16 * (l.fm & 1);
++  unrolled<FM>([&](auto r_) __attribute__((always_inline)) {
++    unrolled<2>([&](auto e_) __attribute__((always_inline)) {
++      constexpr uint r = decltype(r_)::value, e = decltype(e_)::value;
++      v[r][e] = *reinterpret_cast<device const uint2 *>(x + ulong(8 * r + l.fn + e) * input_size + k);
++    });
++  });
++  unrolled<4>([&](auto j_) __attribute__((always_inline)) {
++    constexpr uint j = decltype(j_)::value;
++    simdgroup_float8x8 b[FM];
++    unrolled<FM>([&](auto r_) __attribute__((always_inline)) {
++      constexpr uint r = decltype(r_)::value;
++      sgmatrix::te(b[r]) = float2(bf16_at(v[r][0], j), bf16_at(v[r][1], j));
++    });
++    unrolled<FN>([&](auto i_) __attribute__((always_inline)) {
++      constexpr uint i = decltype(i_)::value;
++      const half2 a = *reinterpret_cast<threadgroup const half2 *>(stage + (8 * i + l.fm) * kStride + 4 * l.fn + 2 * j);
++      unrolled<FM>([&](auto r_) __attribute__((always_inline)) {
++        constexpr uint r = decltype(r_)::value;
++        simdgroup_half8x8 m;
++        simdgroup_float8x8 c, d;
++        sgmatrix::te(m) = a;
++        sgmatrix::te(c) = acc[i][r];
++        simdgroup_multiply_accumulate(d, m, b[r], c);
++        acc[i][r] = sgmatrix::te(d);
++      });
++    });
++  });
++}
++// One group of one column in prefill_multiply's order: chunk c's element t of lo goes to 8c + 2t, of hi to 8c + 2t + 1.
++template <class F>
++inline void prefill_stage_group(typename F::Payload w, typename F::Meta meta, ushort j, threadgroup half2 *tl,
++                                threadgroup half *dst) {
++  dequant32_chunks<F>(w, meta, j, tl, [&](ushort c, half4 lo, half4 hi) {
++    *reinterpret_cast<threadgroup half4 *>(dst + 8 * c) = half4(lo.x, hi.x, lo.y, hi.y);
++    *reinterpret_cast<threadgroup half4 *>(dst + 8 * c + 4) = half4(lo.z, hi.z, lo.w, hi.w);
++  });
++}
++
++// The pair tile: chunk rows [first, first + 64) and the 32 columns from `origin` of one segment, on two simdgroups of 32
++// rows each over one stage of two groups. Each turn of the K loop, lane c of simdgroup s stages column c of group 2n + s,
++// and after a threadgroup barrier both simdgroups multiply both groups: a weight is decoded once for 64 rows, every
++// thread decodes, and a turn's two barriers serve two groups. `rows` counts the chunk's rows from the tile's first, of a
++// chunk of more than 32 rows: a simdgroup with fewer than 32 of them reads the 32 rows that end at the chunk's last, as
++// prefill_half's, also where that takes it back into the tile before, and stores its own alone; one past them only
++// stages. input_size holds an even count of groups. The sums are prefill_tile's bit for bit: the same products added
++// in the same order.
++//
++// On an M1 Max (32 cores) it takes 5-6.5% less time than prefill_tile on Q8_0 projections of 2048 to 8192 inputs from
++// 12 of its threadgroups a core on, whatever the chunk's rows, and from 6% less to 25% more below (LinearGguf.cpp
++// takesPairTile). The same turns on prefill_tile's four simdgroups took 3% more, and a second loop for a tile's live
++// rows alone (prefill_accumulate_rows' Live) cost the full tiles 3%. Loading the next weights or the first inputs before
++// the barrier takes 2-5% more (registers).
++//
++// The barrier after the staging must be the threadgroup's: with a stage per simdgroup in this order behind
++// simdgroup_barrier, lanes read columns before their stores landed (M1 Max, wrong sums in every run at strides of 40 to
++// 48 halves, in none behind threadgroup_barrier).
++constant constexpr uint kPairThreads = 64;
++constant constexpr uint kPairStage = 2 * kSimdgroupStage;
++template <class F, class Store>
++inline void prefill_pair_tile(device const bfloat *x, device uchar *w0, device uchar *w1, device uchar *meta,
++                              uint input_size, uint origin, uint rows, threadgroup half *stage, threadgroup half2 *tl,
++                              uint lane, uint simd_group, Store store) {
++  const sgmatrix::Lane l = sgmatrix::lane_map(lane);
++  const uint first = simd_group * kPrefillSimdgroupRows;
++  PrefillHalf h;
++  h.live = first < rows ? min(rows - first, uint(kPrefillSimdgroupRows)) : 0;
++  h.shift = h.live ? kPrefillSimdgroupRows - h.live : 0;
++  x = x + ulong(first) * input_size - ulong(h.shift) * input_size;
++  const uint groups = input_size / 32;
++  const uint plane_tile = origin / QUANT_TILE_ROWS, plane_row = origin % QUANT_TILE_ROWS + lane;
++  device uchar *c0 = w0 + (ulong(plane_tile) * groups * QUANT_TILE_ROWS + plane_row) * F::P0;
++  device uchar *c1 = w1 + (ulong(plane_tile) * groups * QUANT_TILE_ROWS + plane_row) * F::P1;
++  device uchar *cm = meta + (ulong(plane_tile) * (groups / F::MetaGroups) * QUANT_TILE_ROWS + plane_row) * F::MetaBytes;
++  float2 acc[FN][kPrefillSimdgroupRows / 8];
++  unrolled<FN>([&](auto i) __attribute__((always_inline)) {
++    unrolled<kPrefillSimdgroupRows / 8>([&](auto r) __attribute__((always_inline)) {
++      acc[decltype(i)::value][decltype(r)::value] = float2(0.0f);
++    });
++  });
++  typename F::Meta hdr = F::loadMeta(cm + ulong(simd_group / F::MetaGroups) * QUANT_TILE_ROWS * F::MetaBytes);
++  for (uint group = 0; group < groups; group += 2) {
++    const uint mine = group + simd_group;
++    if (group && (F::MetaGroups < 2 || group % F::MetaGroups == 0))
++      hdr = F::loadMeta(cm + ulong(mine / F::MetaGroups) * QUANT_TILE_ROWS * F::MetaBytes);
++    prefill_stage_group<F>(F::load(c0 + ulong(mine) * QUANT_TILE_ROWS * F::P0, c1 + ulong(mine) * QUANT_TILE_ROWS * F::P1),
++                           hdr, ushort(mine % F::MetaGroups), tl, stage + (simd_group * kColumns + lane) * kStride);
++    threadgroup_barrier(mem_flags::mem_threadgroup);
++    if (h.live)
++      for (uint g = 0; g < 2; ++g)
++        prefill_multiply(x, input_size, (group + g) * kStep, l, stage + g * kSimdgroupStage, acc);
++    threadgroup_barrier(mem_flags::mem_threadgroup);
++  }
++  if (!h.live) return;
++  prefill_store(acc, l, h, [&](uint row, uint col, float v) { store(first + row, col, v); });
++}
++
++
++// The pair tile's K split: accumulates [split * per, (split + 1) * per) of the groups (per even) into partials
++// [split][64][32] of the 64-row by 32-column tile, then the last arriving threadgroup adds every split's in split order
++// and stores the sum, each threadgroup arriving through `counter` (split_arrive_last). The sums are the unsplit pair
++// tile's bit for bit per split and the split sums are prefill_tile_split's.
++template <class F, class Store>
++inline void prefill_pair_tile_split(device const bfloat *x, device uchar *w0, device uchar *w1, device uchar *meta,
++                                    uint input_size, uint origin, uint rows, uint splits, uint split,
++                                    device coherent(device) float *partials, device atomic_uint *counter,
++                                    threadgroup half *stage, threadgroup half2 *tl, threadgroup uint *arrival,
++                                    uint lane, uint simd_group, Store store) {
++  const sgmatrix::Lane l = sgmatrix::lane_map(lane);
++  const uint first = simd_group * kPrefillSimdgroupRows;
++  PrefillHalf h;
++  h.live = first < rows ? min(rows - first, uint(kPrefillSimdgroupRows)) : 0;
++  h.shift = h.live ? kPrefillSimdgroupRows - h.live : 0;
++  x = x + ulong(first) * input_size - ulong(h.shift) * input_size;
++  const uint groups = input_size / 32, per = groups / splits, step_begin = split * per, step_end = step_begin + per;
++  const uint plane_tile = origin / QUANT_TILE_ROWS, plane_row = origin % QUANT_TILE_ROWS + lane;
++  device uchar *c0 = w0 + (ulong(plane_tile) * groups * QUANT_TILE_ROWS + plane_row) * F::P0;
++  device uchar *c1 = w1 + (ulong(plane_tile) * groups * QUANT_TILE_ROWS + plane_row) * F::P1;
++  device uchar *cm = meta + (ulong(plane_tile) * (groups / F::MetaGroups) * QUANT_TILE_ROWS + plane_row) * F::MetaBytes;
++  float2 acc[FN][kPrefillSimdgroupRows / 8];
++  unrolled<FN>([&](auto i) __attribute__((always_inline)) {
++    unrolled<kPrefillSimdgroupRows / 8>([&](auto r) __attribute__((always_inline)) {
++      acc[decltype(i)::value][decltype(r)::value] = float2(0.0f);
++    });
++  });
++  typename F::Meta hdr =
++      F::loadMeta(cm + ulong((step_begin + simd_group) / F::MetaGroups) * QUANT_TILE_ROWS * F::MetaBytes);
++  for (uint group = step_begin; group < step_end; group += 2) {
++    const uint mine = group + simd_group;
++    if (group != step_begin && (F::MetaGroups < 2 || group % F::MetaGroups == 0))
++      hdr = F::loadMeta(cm + ulong(mine / F::MetaGroups) * QUANT_TILE_ROWS * F::MetaBytes);
++    prefill_stage_group<F>(
++        F::load(c0 + ulong(mine) * QUANT_TILE_ROWS * F::P0, c1 + ulong(mine) * QUANT_TILE_ROWS * F::P1), hdr,
++        ushort(mine % F::MetaGroups), tl, stage + (simd_group * kColumns + lane) * kStride);
++    threadgroup_barrier(mem_flags::mem_threadgroup);
++    if (h.live)
++      for (uint g = 0; g < 2; ++g)
++        prefill_multiply(x, input_size, (group + g) * kStep, l, stage + g * kSimdgroupStage, acc);
++    threadgroup_barrier(mem_flags::mem_threadgroup);
++  }
++  const auto partial_at = [&](uint s, uint row, uint col) -> ulong {
++    return (ulong(s) * kPrefillRows + row) * kColumns + col;
++  };
++  if (h.live)
++    prefill_store(acc, l, h, [&](uint row, uint col, float v) {
++      partials[partial_at(split, first + row, col)] = v;
++    });
++  const uint thread_index = simd_group * 32 + lane;
++  if (!split_arrive_last(counter, splits, thread_index, arrival)) return;
++  if (h.live)
++    prefill_store(acc, l, h, [&](uint row, uint col, float v) {
++      const uint trow = first + row;
++      store(trow, col, split_sum(v, split, splits, [&](uint s) { return partials[partial_at(s, trow, col)]; }));
++    });
++  split_release(counter, thread_index);
++}
++
+ } // namespace gguf_mma
+diff --git a/runtime/metal/kernels/shared/gguf_linear_mma.metal b/runtime/metal/kernels/shared/gguf_linear_mma.metal
+index 36c08534bc75cdb4c0254934c27887a67fb0e4ad..5ef6b2c051ec018e6f2d8cf73e4db2ed7478f21a 100644
+--- a/runtime/metal/kernels/shared/gguf_linear_mma.metal
++++ b/runtime/metal/kernels/shared/gguf_linear_mma.metal
+@@ -141,6 +141,97 @@ inline void gguf_prefill_mma(device bfloat *input, device uchar *w0, device ucha
+ QUANT_FORMATS(GGUF_PREFILL_MMA_FORMAT)
+ #undef GGUF_PREFILL_MMA_FORMAT
+ 
++// The prefill kernels on the pair tile (gguf_mma_tile.h prefill_pair_tile), which LinearGguf.cpp takesPairTile picks:
++// the bindings of the kernels above, grid (64-row tiles of the chunk, 32-column halves of the segment's column tiles),
++// two simdgroups.
++template <class F, GgufEpilogue Ep, class Out = bfloat>
++inline void gguf_prefill_mma_pair(device bfloat *input, device uchar *w0, device uchar *w1, device uchar *meta,
++                                  device Out *output, device bfloat *aux, constant GgufPrefillParams &p, uint2 group,
++                                  uint simd_lane, uint simd_group, threadgroup half *stage, threadgroup half2 *tl) {
++  quant_pair_table<F>(tl, simd_group * 32 + simd_lane, kPairThreads);
++  const uint first = group.x * kPrefillRows, origin = group.y * kColumns;
++  prefill_pair_tile<F>(input + ulong(first) * p.input_size, w0, w1, meta, p.input_size, origin, p.rows - first, stage, tl,
++                       simd_lane, simd_group, [&](uint row, uint column, float v) {
++                         const ulong o = ulong(first + row) * p.out_stride + p.out_offset + origin + column;
++                         output[o] = gguf_epilogue<Ep, Out>(v, aux, o);
++                       });
++}
++#define GGUF_PREFILL_MMA_PAIR_TABLES(F)                                                                            \
++  threadgroup half2 tl[F::Kind == QuantCodebook ? kQuantPairTableEntries : 1];                                     \
++  threadgroup half stage[kPairStage]
++#define GGUF_PREFILL_MMA_PAIR(F, f, suffix, Out)                                                                   \
++  kernel void gguf_prefill_mma_pair_##f##_##suffix(GGUF_PREFILL_MMA_BUFFERS(Out),                                  \
++                                                   constant GgufPrefillParams &p [[buffer(5)]],                    \
++                                                   GGUF_PREFILL_MMA_THREAD) {                                      \
++    GGUF_PREFILL_MMA_PAIR_TABLES(F);                                                                               \
++    gguf_prefill_mma_pair<F, EpNone, Out>(input, w0, w1, meta, output, nullptr, p, group, simd_lane, simd_group,   \
++                                          stage, tl);                                                              \
++  }
++#define GGUF_PREFILL_MMA_PAIR_EPILOGUE(F, f, ep, Ep)                                                               \
++  kernel void gguf_prefill_mma_pair_##f##_##ep(GGUF_PREFILL_MMA_BUFFERS(bfloat), device bfloat *aux [[buffer(5)]], \
++                                               constant GgufPrefillParams &p [[buffer(6)]],                        \
++                                               GGUF_PREFILL_MMA_THREAD) {                                          \
++    GGUF_PREFILL_MMA_PAIR_TABLES(F);                                                                               \
++    gguf_prefill_mma_pair<F, Ep>(input, w0, w1, meta, output, aux, p, group, simd_lane, simd_group, stage, tl);    \
++  }
++#define GGUF_PREFILL_MMA_PAIR_FORMAT(F, f)                                                                         \
++  GGUF_PREFILL_MMA_PAIR(F, f, a, bfloat) GGUF_PREFILL_MMA_PAIR(F, f, a_f32, float)                                 \
++      GGUF_PREFILL_MMA_PAIR_EPILOGUE(F, f, r, EpResidual) GGUF_PREFILL_MMA_PAIR_EPILOGUE(F, f, g, EpUpWithGate)
++GGUF_PREFILL_MMA_PAIR_FORMAT(FmtQ4K, q4k)
++GGUF_PREFILL_MMA_PAIR_FORMAT(FmtQ5K, q5k)
++GGUF_PREFILL_MMA_PAIR_FORMAT(FmtQ6K, q6k)
++GGUF_PREFILL_MMA_PAIR_FORMAT(FmtQ80, q80)
++#undef GGUF_PREFILL_MMA_PAIR_FORMAT
++#undef GGUF_PREFILL_MMA_PAIR_EPILOGUE
++#undef GGUF_PREFILL_MMA_PAIR
++#undef GGUF_PREFILL_MMA_PAIR_TABLES
++
++// The split prefill kernels on the pair tile (gguf_mma_tile.h prefill_pair_tile_split): grid (64-row tiles, 32-column
++// halves, K partitions), two simdgroups, partials [split][64][32] per 32-column tile and one counter a tile.
++template <class F, GgufEpilogue Ep, class Out = bfloat>
++inline void gguf_prefill_mma_pair_split(device bfloat *input, device uchar *w0, device uchar *w1, device uchar *meta,
++                                        device Out *output, device coherent(device) float *partials,
++                                        device atomic_uint *counters, device bfloat *aux,
++                                        constant GgufPrefillSplitParams &sp, uint3 group, uint simd_lane,
++                                        uint simd_group, threadgroup half *stage, threadgroup half2 *tl,
++                                        threadgroup uint *arrival) {
++  quant_pair_table<F>(tl, simd_group * 32 + simd_lane, kPairThreads);
++  constant GgufPrefillParams &p = sp.prefill;
++  const uint stride = p.out_stride, first = group.x * kPrefillRows, rows = p.rows > first ? p.rows - first : 0;
++  const uint origin = group.y * kColumns;
++  const uint col_tiles = stride / kColumns;
++  const ulong tile_index = ulong(group.x) * col_tiles + p.out_offset / kColumns + group.y;
++  device coherent(device) float *tile_partials =
++      partials + tile_index * ulong(sp.splits) * (kPrefillRows * kColumns);
++  prefill_pair_tile_split<F>(input + ulong(first) * p.input_size, w0, w1, meta, p.input_size, origin, rows, sp.splits,
++                             group.z, tile_partials, counters + tile_index, stage, tl, arrival, simd_lane, simd_group,
++                             [&](uint row, uint column, float v) {
++                               const ulong o = ulong(first + row) * stride + p.out_offset + origin + column;
++                               output[o] = gguf_epilogue<Ep, Out>(v, aux, o);
++                             });
++}
++#define GGUF_PREFILL_MMA_PAIR_SPLIT(F, f, ep, Ep, Out)                                                             \
++  kernel void gguf_prefill_mma_pair_split_##f##_##ep(                                                              \
++      GGUF_PREFILL_MMA_BUFFERS(Out), device coherent(device) float *partials [[buffer(5)]],                        \
++      device atomic_uint *counters [[buffer(6)]], device bfloat *aux [[buffer(7)]],                                \
++      constant GgufPrefillSplitParams &sp [[buffer(8)]], uint3 group [[threadgroup_position_in_grid]],             \
++      uint simd_lane [[thread_index_in_simdgroup]], uint simd_group [[simdgroup_index_in_threadgroup]]) {          \
++    threadgroup half2 tl[F::Kind == QuantCodebook ? kQuantPairTableEntries : 1];                                   \
++    threadgroup half stage[kPairStage];                                                                            \
++    threadgroup uint arrival;                                                                                      \
++    gguf_prefill_mma_pair_split<F, Ep, Out>(input, w0, w1, meta, output, partials, counters, aux, sp, group,       \
++                                            simd_lane, simd_group, stage, tl, &arrival);                           \
++  }
++#define GGUF_PREFILL_MMA_PAIR_SPLIT_FORMAT(F, f)                                                                   \
++  GGUF_PREFILL_MMA_PAIR_SPLIT(F, f, a, EpNone, bfloat) GGUF_PREFILL_MMA_PAIR_SPLIT(F, f, a_f32, EpNone, float)     \
++      GGUF_PREFILL_MMA_PAIR_SPLIT(F, f, r, EpResidual, bfloat) GGUF_PREFILL_MMA_PAIR_SPLIT(F, f, g, EpUpWithGate, bfloat)
++GGUF_PREFILL_MMA_PAIR_SPLIT_FORMAT(FmtQ4K, q4k)
++GGUF_PREFILL_MMA_PAIR_SPLIT_FORMAT(FmtQ5K, q5k)
++GGUF_PREFILL_MMA_PAIR_SPLIT_FORMAT(FmtQ6K, q6k)
++GGUF_PREFILL_MMA_PAIR_SPLIT_FORMAT(FmtQ80, q80)
++#undef GGUF_PREFILL_MMA_PAIR_SPLIT_FORMAT
++#undef GGUF_PREFILL_MMA_PAIR_SPLIT
++
+ // The residual kernels over a view of the leading inputs of wider weight rows, for the Neural Engine FFN split's down
+ // projection, one per format: the planes advance past the groups and meta units the view leaves unread in the rows of
+ // the plane tiles before the column tile, as gguf_prefill_*_r_leading_inputs does for the MPP tile.
+diff --git a/runtime/ops/LinearGguf.cpp b/runtime/ops/LinearGguf.cpp
+index 41f6c01127b9bf077bdca7c2c8e1f4eb21d10092..703dc12de4ac9c14c68d9b4e3d78acd61da08cf7 100644
+--- a/runtime/ops/LinearGguf.cpp
++++ b/runtime/ops/LinearGguf.cpp
+@@ -32,6 +32,21 @@ static_assert(QUANT_TILE_ROWS % GGUF_TILE_COLUMNS == 0, "an int8 prefill column
+ constexpr uint32_t kMmaPrefillRows = 64;
+ constexpr uint32_t kMmaPrefillThreads = 128;
+ static_assert(GGUF_PREFILL_ROWS % kMmaPrefillRows == 0);
++// Their pair tile (kernels/common/gguf_mma_tile.h prefill_pair_tile): as many rows, half a column tile, half the threads.
++constexpr uint32_t kMmaPairColumns = GGUF_TILE_COLUMNS / 2;
++constexpr uint32_t kMmaPairThreads = 64;
++// Whether a prefill segment of `rows` rows runs it: where the grid gives each core kMmaPairPerCore of its threadgroups.
++// On a 32-core M1 Max Q8_0 segments of 2048 to 8192 inputs and 256 to 2048 outputs took 5-6.5% less time on it in every
++// case from 12 a core on (256 to 2048 rows), 1.4% more at 10, and 25% more to 6% less from 4 to 8, where the 64-column
++// tile keeps twice the simdgroups a threadgroup in flight. Compiled for the formats measured.
++constexpr uint32_t kMmaPairPerCore = 12;
++bool takesPairTile(const KernelCalibration &calibration, const QuantizedSegment &s, uint32_t inputs, uint32_t rows) {
++  const bool compiled = s.formatId == GGUF_FMT_Q4K || s.formatId == GGUF_FMT_Q5K || s.formatId == GGUF_FMT_Q6K ||
++                        s.formatId == GGUF_FMT_Q80;
++  const uint64_t groups = uint64_t{(rows + kMmaPrefillRows - 1) / kMmaPrefillRows} * (s.outputSize / kMmaPairColumns);
++  return calibration.simdgroupMma && compiled && inputs % 64 == 0 && rows > kMmaPrefillRows / 2 &&
++         groups >= uint64_t{kMmaPairPerCore} * calibration.cores;
++}
+ 
+ // A staged decode kernel of a format at `rows` rows: gguf_decode_<format>_m<rows>_<suffix>, in int8 activations
+ // (LinearConfig::decodeInt8) gguf_decode_int8_<format>_m<rows>_<suffix>, on Apple7/8's MMA tile
+@@ -318,13 +333,13 @@ LinearScratchSize LinearPlan::scratchSize() const noexcept {
+   // Int8 prefill: the codes and scales of the stored rows.
+   if (config_.tile == LinearTile::GgufPrefillInt8)
+     return {gguf_prefill_int8_table_bytes(k, storageRows()), gguf_prefill_int8_scale_bytes(k, storageRows()), 0, 0};
+-  // MMA split-K prefill: [split][64][64] fp32 partials and one counter per
+-  // 64x64 tile.
++  // MMA split-K prefill: [split][64][64] (or the pair split's [64][32]) fp32
++  // partials and one counter per column tile of the tile used (64 or 32).
+   if (config_.tile == LinearTile::GgufPrefill) {
+     if (config_.splits == 1) return {};
+     const uint64_t rowTiles = (workload_.rows + kMmaPrefillRows - 1) / kMmaPrefillRows;
+     return {0, 0, uint64_t{config_.splits} * rowTiles * kMmaPrefillRows * n * sizeof(float),
+-            rowTiles * (n / GGUF_TILE_COLUMNS) * sizeof(uint32_t)};
++            rowTiles * (n / kMmaPairColumns) * sizeof(uint32_t)};
+   }
+   // Staged split-K: [split][row][column] fp32 partials over the tile's rows,
+   // a one-pass gate/up's of both tensors, and one counter per column tile of
+@@ -638,12 +653,29 @@ void Linear::addGgufPrefill(metal::CommandGraph &graph, const LinearBuffers &b,
+     const uint32_t colTiles = s.outputSize / GGUF_TILE_COLUMNS;
+     if (splits > 1) {
+       bindings.insert(bindings.end(), {partials, counters, epilogueInput(b, w.epilogue)});
+-      graph.add(kernelInstance("gguf_prefill_mma_split_" + std::string(s.name()) + "_" + epilogue, plan.destination()),
+-                std::move(bindings), GgufPrefillSplitParams{params, splits}, {rowTiles, colTiles, splits},
+-                {kMmaPrefillThreads, 1, 1});
++      const bool pairCompiled = s.formatId == GGUF_FMT_Q4K || s.formatId == GGUF_FMT_Q5K ||
++                                s.formatId == GGUF_FMT_Q6K || s.formatId == GGUF_FMT_Q80;
++      const uint64_t pairGroups = uint64_t{rowTiles} * (s.outputSize / kMmaPairColumns) * splits;
++      const bool pairSplit = useMma && !p.planeInputs() && pairCompiled && k % 64 == 0 &&
++                             (k / 32) % (2 * splits) == 0 && w.rows > kMmaPrefillRows / 2 &&
++                             pairGroups >= uint64_t{kMmaPairPerCore} * calibration_.cores;
++      if (pairSplit)
++        graph.add(kernelInstance("gguf_prefill_mma_pair_split_" + std::string(s.name()) + "_" + epilogue,
++                                 plan.destination()),
++                  std::move(bindings), GgufPrefillSplitParams{params, splits},
++                  {rowTiles, s.outputSize / kMmaPairColumns, splits}, {kMmaPairThreads, 1, 1});
++      else
++        graph.add(kernelInstance("gguf_prefill_mma_split_" + std::string(s.name()) + "_" + epilogue, plan.destination()),
++                  std::move(bindings), GgufPrefillSplitParams{params, splits}, {rowTiles, colTiles, splits},
++                  {kMmaPrefillThreads, 1, 1});
+       continue;
+     }
+     if (w.epilogue != LinearEpilogue::None) bindings.push_back(epilogueInput(b, w.epilogue));
++    if (useMma && !p.planeInputs() && takesPairTile(calibration_, s, k, w.rows)) {
++      graph.add(kernelInstance("gguf_prefill_mma_pair_" + std::string(s.name()) + "_" + epilogue, plan.destination()),
++                std::move(bindings), params, {rowTiles, s.outputSize / kMmaPairColumns, 1}, {kMmaPairThreads, 1, 1});
++      continue;
++    }
+     const metal::DispatchSize groups{rowTiles, colTiles, 1};
+     const std::string kernel = kernelInstance(prefillKernel(s.name(), epilogue, useMma), plan.destination());
+     const uint32_t threads = useMma ? kMmaPrefillThreads : GGUF_PREFILL_THREADS;

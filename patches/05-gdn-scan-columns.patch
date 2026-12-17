@@ -1,0 +1,40 @@
+diff --git a/runtime/metal/kernels/prefill/gdn.metal b/runtime/metal/kernels/prefill/gdn.metal
+index 00893b705571b5e3759409479a3a5bd48b0bc7cc..2bbfee3d0e1c661f37d2f5137c092f71fc7514b9 100644
+--- a/runtime/metal/kernels/prefill/gdn.metal
++++ b/runtime/metal/kernels/prefill/gdn.metal
+@@ -243,7 +243,7 @@ inline void gdn_scan_prefill_phase_apple7(
+   float4 state0[Columns / 4], state1[Columns / 4];
+ #pragma unroll
+   for (uint c = 0; c < Columns / 4; ++c) {
+-    const uint idx = c * LanesPerRow + lane_col;
++    const uint idx = lane_col * (Columns / 4) + c;
+     state0[c] = float4(s_in0[idx]);
+     state1[c] = float4(s_in1[idx]);
+   }
+@@ -318,7 +318,7 @@ inline void gdn_scan_prefill_phase_apple7(
+       float4 p0 = 0.0f, p1 = 0.0f;
+ #pragma unroll
+       for (uint c = 0; c < Columns / 4; ++c) {
+-        const float4 k4 = float4(key_row[c * LanesPerRow + lane_col]);
++        const float4 k4 = float4(key_row[lane_col * (Columns / 4) + c]);
+         kv[c] = k4;
+         state0[c] *= d;
+         state1[c] *= d;
+@@ -338,7 +338,7 @@ inline void gdn_scan_prefill_phase_apple7(
+       p1 = 0.0f;
+ #pragma unroll
+       for (uint c = 0; c < Columns / 4; ++c) {
+-        const float4 q4 = float4(query_row[c * LanesPerRow + lane_col]);
++        const float4 q4 = float4(query_row[lane_col * (Columns / 4) + c]);
+         state0[c] = fma(kv[c], delta0, state0[c]);
+         state1[c] = fma(kv[c], delta1, state1[c]);
+         p0 = fma(state0[c], q4, p0);
+@@ -368,7 +368,7 @@ inline void gdn_scan_prefill_phase_apple7(
+   device vec<State, 4> *s_out1 = reinterpret_cast<device vec<State, 4> *>(state_out + state_row1);
+ #pragma unroll
+   for (uint c = 0; c < Columns / 4; ++c) {
+-    const uint idx = c * LanesPerRow + lane_col;
++    const uint idx = lane_col * (Columns / 4) + c;
+     s_out0[idx] = vec<State, 4>(state0[c]);
+     s_out1[idx] = vec<State, 4>(state1[c]);
+   }

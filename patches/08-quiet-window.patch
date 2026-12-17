@@ -1,0 +1,94 @@
+diff --git a/dev/tests/engine/ragged_scheduler_test.cpp b/dev/tests/engine/ragged_scheduler_test.cpp
+index 12cc4b2c280ff5b4b58df389b0f906de34ae2f41..0692c6b9fb0cc2fe9ee0ecc673d63f27f2a0082f 100644
+--- a/dev/tests/engine/ragged_scheduler_test.cpp
++++ b/dev/tests/engine/ragged_scheduler_test.cpp
+@@ -2065,6 +2065,27 @@ void testPassesYieldToAHigherPriority() {
+           "an abandoned command's lanes did not run its rows again from a first pass");
+ }
+ 
++// Where two chunks of a lane run faster in one command, a lane alone takes
++// both, but not beside another request nor within 60 s of one.
++void testALaneAloneForAWhilePairsItsChunks() {
++  model::CommandLimits pairs = limits(2 * kChunk);
++  pairs.pipelinesChunks = true;
++  Sim sim(test::kDense27B, pairs);
++  const auto rows = [&](double now) {
++    sim.scheduler.promoteStarved(now, nullptr);
++    return sim.plan().items.front().tokenCount;
++  };
++  sim.lane(1, 0, 8 * kChunk);
++  require(rows(0) == 2 * kChunk, "a lane alone did not pair its chunks");
++  sim.scheduler.submit(request(2, 100));
++  require(rows(1'000.0) == kChunk, "a lane paired its chunks beside a queued request");
++  sim.scheduler.cancel(2);
++  require(rows(60'999.0) == kChunk, "a lane paired its chunks within 60 s of another request");
++  require(rows(61'000.0) == 2 * kChunk, "a lane alone for 60 s did not pair its chunks");
++  sim.scheduler.remove(2);
++  require(rows(61'001.0) == 2 * kChunk, "an ended request kept a lane from pairing its chunks");
++}
++
+ // A lane that no command served for 10 s while a higher priority decoded is
+ // scheduled at that priority (promoteStarved) until a command commits its
+ // rows or a decode step for it. Its command in passes keeps that priority to
+@@ -2343,6 +2364,7 @@ constexpr test::TestCase kTests[] = {
+     {"testTheContendedFloorIsConfigured", testTheContendedFloorIsConfigured},
+     {"testAFirstPassDoesNotEndStarvation", testAFirstPassDoesNotEndStarvation},
+     {"testPromotionBoundsLongGroups", testPromotionBoundsLongGroups},
++    {"testALaneAloneForAWhilePairsItsChunks", testALaneAloneForAWhilePairsItsChunks},
+     {"testAPromotionKeepsTheIsolatedBound", testAPromotionKeepsTheIsolatedBound},
+     {"testAPromotionBetweenPassesYieldsToAHigherPriority", testAPromotionBetweenPassesYieldsToAHigherPriority},
+     {"testAPromotedCommandKeepsItsPriorityThroughItsPasses", testAPromotedCommandKeepsItsPriorityThroughItsPasses},
+diff --git a/runtime/engine/Scheduler.cpp b/runtime/engine/Scheduler.cpp
+index 0486a9c721fae1a68ca55d37e376009a9b0ee9cb..26fcab389931368cc14202d3f95cd7788aaa09ed 100644
+--- a/runtime/engine/Scheduler.cpp
++++ b/runtime/engine/Scheduler.cpp
+@@ -45,6 +45,11 @@ bool holds(std::span<const BatchItem> items, uint64_t id) noexcept {
+ 
+ // The fewest rows of a second chunk beside the first (CommandLimits::pipelinesChunks).
+ constexpr uint32_t kPipelinedRows = 640;
++// How long after two requests were last in the engine at once a lane's chunks
++// run one a command again: a prompt that arrives beside a pair waits for both
++// chunks, about 1 s more on an M1 Max, and under steady concurrent requests
++// pairs gained no throughput.
++constexpr double kPipelineQuietMilliseconds = 60'000.0;
+ 
+ // The rows of an uncontended command of a lane with `remaining` rows to
+ // prefill: up to a chunk, or for a lane whose commands are groups of up to
+@@ -113,6 +118,8 @@ void Scheduler::promoteStarved(double now, const PassProgress *passes) {
+   // does, is in service; a tick that finds none adds nothing, erases nothing.
+   const double elapsed = now - starvationTick_.value_or(now);
+   starvationTick_ = now;
++  if (std::ranges::count_if(requests_, [](const auto &entry) { return !terminal(entry.second.phase); }) > 1)
++    sharedAt_ = now;
+   std::optional<RequestPriority> served;
+   for (const auto &[_, request] : requests_)
+     if ((request.phase == Phase::Prefill || request.phase == Phase::Decode || request.phase == Phase::WaitingMask) &&
+@@ -671,9 +678,11 @@ std::optional<Scheduler::Planned> Scheduler::planPrefill(std::vector<Lane> ready
+                             : promotion ? (group ? kChunk : isolatedRows(leader))
+                             : group     ? groupRows(leader)
+                                         : isolatedRows(leader);
+-  // Two whole chunks of a lane no other request waits beside. The second
+-  // needs rows enough for the Neural Engine's part of it to pay.
+-  if (config_.limits.pipelinesChunks && !group && !cut && !promotion && ready.size() == 1 && unitRows == kChunk &&
++  // Two whole chunks of a lane no other request waits beside, nor was beside
++  // another lately. The second needs rows enough for the Neural Engine's part
++  // of it to pay.
++  const bool quiet = !sharedAt_ || *starvationTick_ - *sharedAt_ >= kPipelineQuietMilliseconds;
++  if (config_.limits.pipelinesChunks && quiet && !group && !cut && !promotion && ready.size() == 1 && unitRows == kChunk &&
+       leader.remaining() >= kChunk + kPipelinedRows && leader.shape.rowCap >= kChunk + kPipelinedRows) {
+     std::vector<model::PrefillLane> pair = lanes;
+     pair.front().rows = std::min({leader.remaining(), 2 * kChunk, config_.limits.commandRows, leader.shape.rowCap});
+diff --git a/runtime/engine/Scheduler.hpp b/runtime/engine/Scheduler.hpp
+index ce52f039e5c04f4f1a5b4cd516841fcea8559942..d0fa0e0d9211b934fa4428ddbcc421fd568ba8ff 100644
+--- a/runtime/engine/Scheduler.hpp
++++ b/runtime/engine/Scheduler.hpp
+@@ -457,6 +457,9 @@ private:
+   uint64_t decodeDispatchOrder_ = 0;
+   // When promoteStarved last ran: what the next one counts from.
+   std::optional<double> starvationTick_;
++  // The last tick that found two requests or more not yet ended, which keeps
++  // a lane's chunks to one a command for a while (CommandLimits::pipelinesChunks).
++  std::optional<double> sharedAt_;
+   double decodeShare_;
+   // Decode time that prefill still owes the lanes that decoded beside it
+   // (not those waiting for a mask): equal-priority decode runs until its

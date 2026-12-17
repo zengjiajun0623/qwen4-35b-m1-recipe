@@ -1,0 +1,356 @@
+diff --git a/dev/tests/engine/runtime_resources_test.mm b/dev/tests/engine/runtime_resources_test.mm
+index 8a8f8572cf99318359672741b56e3fcf515fe283..271c3b54ae0d8903cb02774013f3f04d5346ab52 100644
+--- a/dev/tests/engine/runtime_resources_test.mm
++++ b/dev/tests/engine/runtime_resources_test.mm
+@@ -560,6 +560,10 @@ void testPersistentCacheNamespace() {
+   auto mixer = identity('a', "build", kv::Format::Int8);
+   mixer.mixer = model::AneMixerSetting{true, 256};
+   const auto split = persistentCacheNamespace(mixer, model.stateLayout);
++  mixer.mixer->queryKey = true;
++  require(split != persistentCacheNamespace(mixer, model.stateLayout),
++          "paired chunks' fp16 Q and K shared a cache namespace with the GPU's");
++  mixer.mixer->queryKey = false;
+   mixer.mixer->split = false;
+   const auto gates = persistentCacheNamespace(mixer, model.stateLayout);
+   mixer.mixer->minimumRows = 512;
+diff --git a/runtime/model/ModelFactory.hpp b/runtime/model/ModelFactory.hpp
+index 36184d95aef32a28dc189675aadf9449e3f01fc2..a51863a1ff77c76b61d4723d113fe2278cca0bab 100644
+--- a/runtime/model/ModelFactory.hpp
++++ b/runtime/model/ModelFactory.hpp
+@@ -230,7 +230,12 @@ loadModel(metal::MetalBackend &backend,
+ struct AneMixerSetting final {
+   bool split;
+   uint32_t minimumRows;
+-  [[nodiscard]] std::string_view mode() const noexcept { return split ? "vq_gates" : "gates"; }
++  // Paired chunks' GDN Q and K run in fp16 too (ops::AneMixer::configuredQueryKey),
++  // so states cached with and without it are not the same.
++  bool queryKey = false;
++  [[nodiscard]] std::string_view mode() const noexcept {
++    return !split ? "gates" : queryKey ? "vq_gates_qk" : "vq_gates";
++  }
+   [[nodiscard]] static std::optional<AneMixerSetting> configured(const DeviceCapabilities &device, bool enabled);
+   [[nodiscard]] std::unique_ptr<ops::AneMixer>
+   start(metal::MetalBackend &backend, const LoadedModel &model, const std::function<bool(uint64_t)> &fits,
+diff --git a/runtime/model/Runtime.cpp b/runtime/model/Runtime.cpp
+index 75fb631ba2a41e8d054ef1c6772d7574989ce5d2..d665bf02373b5cb71d4274be4a3409644b64db8f 100644
+--- a/runtime/model/Runtime.cpp
++++ b/runtime/model/Runtime.cpp
+@@ -5463,7 +5463,8 @@ bool mixerPipelinesChunks() noexcept { return ops::AneMixer::configuredPair(); }
+ 
+ std::optional<AneMixerSetting> AneMixerSetting::configured(const DeviceCapabilities &device, bool enabled) {
+   if (!device.isApple7Or8() || !enabled || !ops::AneMixer::configuredEnabled()) return std::nullopt;
+-  return AneMixerSetting{ops::AneMixer::configuredSplit(), ops::AneMixer::configuredMinimumRows()};
++  return AneMixerSetting{ops::AneMixer::configuredSplit(), ops::AneMixer::configuredMinimumRows(),
++                         ops::AneMixer::configuredQueryKey()};
+ }
+ 
+ std::unique_ptr<ops::AneMixer> AneMixerSetting::start(
+@@ -5483,7 +5484,7 @@ std::unique_ptr<ops::AneMixer> AneMixerSetting::start(
+   try {
+     const auto started = AwakeClock::now();
+     auto mixer = std::make_unique<ops::AneMixer>(backend, layers, split, minimumRows, cancelled);
+-    logLine("Neural Engine mixer offload active: ", split ? "V/Q + gates" : "gates", ", fp16, ",
++    logLine("Neural Engine mixer offload active: ", !split ? "gates" : queryKey ? "V/Q + gates + paired Q/K" : "V/Q + gates", ", fp16, ",
+             layers.size(), " layers, min rows ", minimumRows, ", ", mixer->allocatedBytes() >> 20,
+             " MiB Metal (", std::fixed, std::setprecision(2), millisecondsSince(started) / 1000.0, " s).");
+     return mixer;
+diff --git a/runtime/ops/AneMixer.cpp b/runtime/ops/AneMixer.cpp
+index b3df2d423b9b94b70daa000ea9fe2d4a87de9e1e..3f525990c443b91c193db361beba3d42f9446c94 100644
+--- a/runtime/ops/AneMixer.cpp
++++ b/runtime/ops/AneMixer.cpp
+@@ -157,6 +157,12 @@ bool AneMixer::configuredPair() noexcept {
+   return std::string_view(env) != "0" && std::string_view(env) != "off" && std::string_view(env) != "false";
+ }
+ 
++bool AneMixer::configuredQueryKey() noexcept {
++  const char *env = std::getenv("SPLASH_ANE_MIXER_QK");
++  if (!configuredPair() || !env || !*env) return false;
++  return std::string_view(env) != "0" && std::string_view(env) != "off" && std::string_view(env) != "false";
++}
++
+ const char *AneMixer::unsupported(std::span<const MixerOffloadLayer> layers, bool split) noexcept {
+   if (layers.empty()) return "ANE mixer offload has no layers";
+   const uint64_t evals = uint64_t{layers.size()} * (split ? 2ULL : 1ULL);
+@@ -214,15 +220,21 @@ uint64_t AneMixer::plannedBytes(std::span<const MixerOffloadLayer> layers, bool
+   slot += ane::Surface::bytes(hidden, kMaximumRows, Element::Float16);
+   if (split) slot += ane::Surface::bytes(gateWidth, kMaximumRows, Element::Float16);
+   slot += ane::Surface::bytes(gateWidth, kMaximumRows, Element::Float16);
++  const bool queryKey = split && configuredQueryKey();
++  if (queryKey) slot += ane::Surface::bytes(gateWidth, kMaximumRows, Element::Float16);
+   bytes += slot * (split && configuredPair() ? 2ULL : 1ULL);
+   const uint64_t weightSurf = ane::Surface::bytes(gateWidth, hidden, Element::Float16);
+   bytes += uint64_t{layers.size()} * (split ? 2ULL : 1ULL) * weightSurf;
++  if (queryKey)
++    bytes += uint64_t(std::ranges::count_if(layers, [](const MixerOffloadLayer &l) { return !l.fullAttention; })) *
++             weightSurf;
+   return bytes;
+ }
+ 
+ AneMixer::AneMixer(metal::MetalBackend &backend, std::span<const MixerOffloadLayer> layers, bool split,
+                    uint32_t minimumRows, std::function<bool()> interrupted)
+-    : backend_(backend), split_(split), slots_(split && configuredPair() ? 2u : 1u), handoff_(std::in_place, backend, handoffBound(), ane::Handoff::Join::Host) {
++    : backend_(backend), split_(split), slots_(split && configuredPair() ? 2u : 1u),
++      queryKey_(split && configuredQueryKey()), handoff_(std::in_place, backend, handoffBound(), ane::Handoff::Join::Host) {
+   if (const char *why = unsupported(layers, split)) throw std::invalid_argument(why);
+   const MixerOffloadLayer &first = layers.front();
+   hidden_ = first.fullAttention ? first.attnQ->inputSize : first.gdnZ->inputSize;
+@@ -245,6 +257,10 @@ AneMixer::AneMixer(metal::MetalBackend &backend, std::span<const MixerOffloadLay
+       gpu.segments.push_back(split_ ? sliceSegment(backend_, *src.gdnQkv, 0, gateWidth_, 0) : *src.gdnQkv);
+       gpu.segments.push_back(*src.gdnAb);
+     }
++    BlockWeights turned;
++    if (queryKey_ && !src.fullAttention) turned.segments.push_back(*src.gdnAb);
++    else turned = gpu;
++    turnedProjections_.push_back(Projection::sparsePasses(src.packedWidth, hidden_, std::move(turned)));
+     gpuProjections_.push_back(Projection::sparsePasses(src.packedWidth, hidden_, std::move(gpu)));
+   }
+   allocate(std::move(interrupted));
+@@ -272,6 +288,7 @@ void AneMixer::allocate(std::function<bool()> interrupted) {
+     slot.input = makeSurface(hidden_, kMaximumRows);
+     if (split_) slot.outputA = makeSurface(gateWidth_, kMaximumRows);
+     slot.outputB = makeSurface(gateWidth_, kMaximumRows);
++    if (queryKey_) slot.outputC = makeSurface(gateWidth_, kMaximumRows);
+   }
+ 
+   const uint32_t layerCount = layers();
+@@ -289,6 +306,7 @@ void AneMixer::allocate(std::function<bool()> interrupted) {
+     };
+     if (split_) layerWeights_[l].wA = weights(src.first, src.fullAttention ? 0 : gateWidth_);
+     layerWeights_[l].wB = weights(src.gate, src.fullAttention ? block : 0);
++    if (queryKey_ && !src.fullAttention) layerWeights_[l].wC = weights(src.first, 0);
+   }
+   static_cast<void>(backend_.submitCommandAsync(dequant.dispatches()).wait());
+ 
+@@ -305,8 +323,10 @@ void AneMixer::allocate(std::function<bool()> interrupted) {
+     const Slot &slot = memory_.slots[index];
+     auto &first = bindingsA_[index];
+     auto &gate = bindingsB_[index];
++    auto &queryKey = bindingsC_[index];
+     if (split_) first.resize(functionRows_.size());
+     gate.resize(functionRows_.size());
++    if (queryKey_) queryKey.resize(functionRows_.size());
+     for (size_t e = 0; e < functionRows_.size(); ++e) {
+       const uint32_t proc = program_->procedure(fnName(functionRows_[e]));
+       const std::vector<std::string> &names = program_->inputs(proc);
+@@ -325,6 +345,9 @@ void AneMixer::allocate(std::function<bool()> interrupted) {
+       for (uint32_t l = 0; l < layerCount; ++l) {
+         if (split_) first[e].push_back(bind(layerWeights_[l].wA, slot.outputA));
+         gate[e].push_back(bind(layerWeights_[l].wB, slot.outputB));
++        if (queryKey_)
++          queryKey[e].push_back(layerSpecs_[l].fullAttention ? gate[e].back()
++                                                             : bind(layerWeights_[l].wC, slot.outputC));
+       }
+     }
+   }
+@@ -368,13 +391,13 @@ void AneMixer::start(metal::CommandGraph &graph, uint32_t layer, const metal::Me
+   if (split_) {
+     const uint64_t doneA = handoff_->next();
+     const uint64_t doneB = handoff_->next();
+-    jobs_.push_back({evalIndex, layer, false, rows, ready, doneA});
+-    jobs_.push_back({evalIndex, layer, true, rows, doneA, doneB});
++    jobs_.push_back({evalIndex, layer, Part::First, rows, ready, doneA});
++    jobs_.push_back({evalIndex, layer, Part::Gate, rows, doneA, doneB});
+     pending_ = Pending{layer, rows, doneB, false};
+     overlap(graph, ready, doneA);
+   } else {
+     const uint64_t doneB = handoff_->next();
+-    jobs_.push_back({evalIndex, layer, true, rows, ready, doneB});
++    jobs_.push_back({evalIndex, layer, Part::Gate, rows, ready, doneB});
+     pending_ = Pending{layer, rows, doneB, true};
+     overlap(graph, ready, doneB);
+   }
+@@ -414,15 +437,18 @@ void AneMixer::overlap(metal::CommandGraph &graph, uint64_t ready, uint64_t done
+       metal::HostStepGpu::Idle, {memory_.permit});
+ }
+ 
+-void AneMixer::addUnpack(metal::CommandGraph &graph, uint32_t slot, const metal::MetalBuffer &permit, bool second,
++void AneMixer::addUnpack(metal::CommandGraph &graph, uint32_t slot, const metal::MetalBuffer &permit, Part part,
+                          const metal::MetalBuffer &dst, uint32_t layer, uint32_t rows) {
+   const Slot &memory = memory_.slots.at(slot);
+   const LayerSpec &spec = layerSpecs_.at(layer);
+-  const ane::Surface &src = second ? memory.outputB : memory.outputA;
++  const bool second = part == Part::Gate;
++  const ane::Surface &src = part == Part::QueryKey ? memory.outputC : second ? memory.outputB : memory.outputA;
+   // A GDN layer packs V and z whole after QK; an attention layer alternates
+   // each head's Q and gate.
+   const uint32_t block = spec.fullAttention ? spec.headDimension : gateWidth_;
+-  const uint32_t offset = spec.fullAttention ? (second ? block : 0u) : (second ? 2u : 1u) * gateWidth_;
++  const uint32_t offset = spec.fullAttention ? (second ? block : 0u)
++                          : part == Part::QueryKey ? 0u
++                                                   : (second ? 2u : 1u) * gateWidth_;
+   const AneMixerUnpackParams params{
+       gateWidth_,
+       rows,
+@@ -440,7 +466,7 @@ void AneMixer::addUnpack(metal::CommandGraph &graph, uint32_t slot, const metal:
+ void AneMixer::joinFirst(metal::CommandGraph &graph, const metal::MetalBuffer &packed) {
+   if (!pending_ || pending_->firstJoined) return;
+   graph.joinHost();
+-  addUnpack(graph, 0, memory_.permit, false, packed, pending_->layer, pending_->rows);
++  addUnpack(graph, 0, memory_.permit, Part::First, packed, pending_->layer, pending_->rows);
+   pending_->firstJoined = true;
+   // Eval A signals B on the ANE. Its independent GPU work runs up to the gate.
+   overlap(graph, 0, pending_->doneB);
+@@ -450,7 +476,7 @@ void AneMixer::joinSecond(metal::CommandGraph &graph, const metal::MetalBuffer &
+   const std::optional<Pending> step = std::exchange(pending_, std::nullopt);
+   if (!step) throw std::logic_error("ANE mixer joinSecond() called without matching start()");
+   graph.joinHost();
+-  addUnpack(graph, 0, memory_.permit, true, packed, step->layer, step->rows);
++  addUnpack(graph, 0, memory_.permit, Part::Gate, packed, step->layer, step->rows);
+ }
+ 
+ void AneMixer::pack(metal::CommandGraph &graph, uint32_t slot, uint32_t layer, const metal::MetalBuffer &normalized,
+@@ -474,20 +500,24 @@ void AneMixer::turn(metal::CommandGraph &graph, uint32_t slot) {
+   std::optional<Turned> next = std::exchange(packed_.at(slot), std::nullopt);
+   if (!next) return;
+   const uint64_t ready = handoff_->next(), doneA = handoff_->next(), doneB = handoff_->next();
++  const uint64_t doneC = turnsQueryKey(next->layer) ? handoff_->next() : 0;
+   if (++joined_ >= kPermitCount) throw std::logic_error("ANE mixer command takes more turns than it has permits");
+   memory_.permit = backend_.view(memory_.permits, uint64_t{joined_} * kPermitStride, sizeof(uint32_t));
+   next->permit = memory_.permit;
+-  const Job first{next->evalIndex, next->layer, false, next->rows, ready, doneA};
+-  const Job second{next->evalIndex, next->layer, true, next->rows, doneA, doneB};
++  const Job first{next->evalIndex, next->layer, Part::First, next->rows, ready, doneA};
++  const Job second{next->evalIndex, next->layer, Part::Gate, next->rows, doneA, doneB};
++  const Job third{next->evalIndex, next->layer, Part::QueryKey, next->rows, doneB, doneC};
+   graph.hostBeside(
+-      [this, slot, first, second, event = handoff_->event(), wait = handoff_->hostJoin(doneB), permit = memory_.permit] {
++      [this, slot, first, second, third, event = handoff_->event(), wait = handoff_->hostJoin(doneC ? doneC : doneB),
++       permit = memory_.permit] {
+         queue(first, slot);
+         queue(second, slot);
++        if (third.done) queue(third, slot);
+         event.signal(first.ready);
+         if (wait()) *static_cast<uint32_t *>(permit.contents()) = 1;
+       },
+       metal::HostStepGpu::Idle, {memory_.permit});
+-  turnedEvaluations_ += 2;
++  turnedEvaluations_ += doneC ? 3 : 2;
+   turnedRows_ = std::max(turnedRows_, next->rows);
+   turned_[slot] = std::move(next);
+ }
+@@ -495,8 +525,9 @@ void AneMixer::turn(metal::CommandGraph &graph, uint32_t slot) {
+ void AneMixer::unpack(metal::CommandGraph &graph, uint32_t slot, const metal::MetalBuffer &packed) {
+   const std::optional<Turned> step = std::exchange(turned_.at(slot), std::nullopt);
+   if (!step) throw std::logic_error("ANE mixer unpack() called without a turn");
+-  addUnpack(graph, slot, step->permit, false, packed, step->layer, step->rows);
+-  addUnpack(graph, slot, step->permit, true, packed, step->layer, step->rows);
++  addUnpack(graph, slot, step->permit, Part::First, packed, step->layer, step->rows);
++  addUnpack(graph, slot, step->permit, Part::Gate, packed, step->layer, step->rows);
++  if (turnsQueryKey(step->layer)) addUnpack(graph, slot, step->permit, Part::QueryKey, packed, step->layer, step->rows);
+ }
+ 
+ void AneMixer::cancelPending(const std::string &reason) {
+@@ -561,6 +592,7 @@ bool AneMixer::finish(const metal::CommandTiming &timing) {
+ void AneMixer::clearMemory() noexcept {
+   bindingsA_ = {};
+   bindingsB_ = {};
++  bindingsC_ = {};
+   layerWeights_.clear();
+   memory_ = {};
+   allocatedBytes_ = 0;
+@@ -608,7 +640,7 @@ void AneMixer::restore(const metal::AllocationAdmission &admit) noexcept {
+ 
+ void AneMixer::queue(const Job &job, uint32_t slot) {
+   const ane::Program::Binding &binding =
+-      (job.second ? bindingsB_ : bindingsA_).at(slot).at(job.evalIndex).at(job.layer);
++      (job.part == Part::QueryKey ? bindingsC_ : job.part == Part::Gate ? bindingsB_ : bindingsA_).at(slot).at(job.evalIndex).at(job.layer);
+   handoff_->queue(job.ready, job.done,
+                  [&](const metal::SharedEvent &event, uint64_t wait, uint64_t signal, ane::Handoff::Report report) {
+                    program_->enqueue(binding, event, wait, signal, std::move(report));
+diff --git a/runtime/ops/AneMixer.hpp b/runtime/ops/AneMixer.hpp
+index 1a2d850c95fbe48c92c5800839c3c90d7b0899bc..7a0d11640f572e208a8f8fb92316a87e71333791 100644
+--- a/runtime/ops/AneMixer.hpp
++++ b/runtime/ops/AneMixer.hpp
+@@ -62,6 +62,9 @@ public:
+   // unpack): the ANE evaluates one chunk's next projections while the GPU runs
+   // the other chunk's layer, so neither waits for the other.
+   [[nodiscard]] static bool configuredPair() noexcept;
++  // Whether two chunks a layer apart also leave their GDN layers' Q and K to
++  // the ANE: the GPU projects only beta and alpha (SPLASH_ANE_MIXER_QK).
++  [[nodiscard]] static bool configuredQueryKey() noexcept;
+   [[nodiscard]] static const char *unsupported(std::span<const MixerOffloadLayer> layers, bool split) noexcept;
+   [[nodiscard]] static uint64_t plannedBytes(std::span<const MixerOffloadLayer> layers, bool split);
+ 
+@@ -95,7 +98,7 @@ public:
+   // the last one started.
+   [[nodiscard]] bool turned(uint32_t slot) const { return turned_.at(slot).has_value(); }
+   [[nodiscard]] std::span<const Projection> turnedGpuProjections(uint32_t slot) const {
+-    return gpuProjections_.at(turned_.at(slot)->layer);
++    return turnedProjections_.at(turned_.at(slot)->layer);
+   }
+   void unpack(metal::CommandGraph &graph, uint32_t slot, const metal::MetalBuffer &packed);
+ 
+@@ -125,6 +128,10 @@ public:
+   void restore(const metal::AllocationAdmission &admit) noexcept;
+ 
+ private:
++  // An evaluation's columns: GDN V or attention Q, GDN z or the attention
++  // gate, and GDN Q and K.
++  enum class Part : uint8_t { First, Gate, QueryKey };
++
+   struct LayerSpec final {
+     bool fullAttention = false;
+     uint32_t packedWidth = 0;
+@@ -137,12 +144,13 @@ private:
+   struct LayerWeights final {
+     ane::Surface wA; // GDN V or Attn Q (only when split_)
+     ane::Surface wB; // GDN z or Attn gate
++    ane::Surface wC; // GDN Q and K (only when queryKey_)
+   };
+ 
+   struct Job final {
+     uint32_t evalIndex = 0;
+     uint32_t layer = 0;
+-    bool second = false;
++    Part part = Part::First;
+     uint32_t rows = 0;
+     uint64_t ready = 0;
+     uint64_t done = 0;
+@@ -169,6 +177,7 @@ private:
+     ane::Surface input;
+     ane::Surface outputA;
+     ane::Surface outputB;
++    ane::Surface outputC;
+   };
+ 
+   struct Memory final {
+@@ -184,12 +193,15 @@ private:
+   void allocate(std::function<bool()> interrupted = {});
+   void clearMemory() noexcept;
+   void overlap(metal::CommandGraph &graph, uint64_t ready, uint64_t done);
+-  void addUnpack(metal::CommandGraph &graph, uint32_t slot, const metal::MetalBuffer &permit, bool second,
++  void addUnpack(metal::CommandGraph &graph, uint32_t slot, const metal::MetalBuffer &permit, Part part,
+                  const metal::MetalBuffer &dst, uint32_t layer, uint32_t rows);
+   // Packs `normalized` into `slot`, and returns the function its rows take.
+   uint32_t addPack(metal::CommandGraph &graph, uint32_t slot, const metal::MetalBuffer &permit,
+                    const metal::MetalBuffer &normalized, uint32_t rows);
+   void queue(const Job &job, uint32_t slot = 0);
++  [[nodiscard]] bool turnsQueryKey(uint32_t layer) const {
++    return queryKey_ && !layerSpecs_.at(layer).fullAttention;
++  }
+   void warnStopped();
+   // After an evaluation stalled or failed: a later command may offload again
+   // once the Neural Engine has reported every evaluation it was given, so
+@@ -201,18 +213,22 @@ private:
+   metal::MetalBackend &backend_;
+   bool split_ = true;
+   uint32_t slots_ = 1;
++  bool queryKey_ = false;
+   uint32_t hidden_ = 0;
+   uint32_t gateWidth_ = 0;
+   uint32_t minimumRows_ = kDefaultMinimumRows;
+   std::vector<uint32_t> functionRows_;
+   std::vector<LayerSpec> layerSpecs_;
+   std::vector<std::vector<Projection>> gpuProjections_;
++  // As gpuProjections_, of a layer whose chunk turned.
++  std::vector<std::vector<Projection>> turnedProjections_;
+   Memory memory_;
+   std::vector<LayerWeights> layerWeights_;
+   std::unique_ptr<ane::Program> program_;
+   // bindingsA_[slot][eval][layer], bindingsB_[slot][eval][layer]
+   std::array<std::vector<std::vector<ane::Program::Binding>>, 2> bindingsA_;
+   std::array<std::vector<std::vector<ane::Program::Binding>>, 2> bindingsB_;
++  std::array<std::vector<std::vector<ane::Program::Binding>>, 2> bindingsC_;
+ 
+   std::vector<Job> jobs_;
+   std::optional<Pending> pending_;

@@ -1,0 +1,295 @@
+diff --git a/dev/tests/engine/ragged_scheduler_test.cpp b/dev/tests/engine/ragged_scheduler_test.cpp
+index 0692c6b9fb0cc2fe9ee0ecc673d63f27f2a0082f..9672f29966af150f836d86c2374b0f023ef2475b 100644
+--- a/dev/tests/engine/ragged_scheduler_test.cpp
++++ b/dev/tests/engine/ragged_scheduler_test.cpp
+@@ -2084,6 +2084,15 @@ void testALaneAloneForAWhilePairsItsChunks() {
+   require(rows(61'000.0) == 2 * kChunk, "a lane alone for 60 s did not pair its chunks");
+   sim.scheduler.remove(2);
+   require(rows(61'001.0) == 2 * kChunk, "an ended request kept a lane from pairing its chunks");
++  // Rows past a chunk join its command from pipelinedRows on.
++  for (const uint32_t least : {640u, 64u}) {
++    pairs.pipelinedRows = least;
++    Sim tail(test::kDense27B, pairs);
++    tail.lane(1, 0, kChunk + 320);
++    tail.scheduler.promoteStarved(0, nullptr);
++    require((tail.plan().items.front().tokenCount > kChunk) == (least == 64),
++            "a lane's tail did not join its chunk by the fewest pipelined rows");
++  }
+ }
+ 
+ // A lane that no command served for 10 s while a higher priority decoded is
+diff --git a/dev/tests/engine/runtime_resources_test.mm b/dev/tests/engine/runtime_resources_test.mm
+index 271c3b54ae0d8903cb02774013f3f04d5346ab52..ae62c21eff0f1e1bd2bff0579ba4d5bc2ec79721 100644
+--- a/dev/tests/engine/runtime_resources_test.mm
++++ b/dev/tests/engine/runtime_resources_test.mm
+@@ -564,6 +564,10 @@ void testPersistentCacheNamespace() {
+   require(split != persistentCacheNamespace(mixer, model.stateLayout),
+           "paired chunks' fp16 Q and K shared a cache namespace with the GPU's");
+   mixer.mixer->queryKey = false;
++  mixer.mixer->pairRows = 640;
++  require(split != persistentCacheNamespace(mixer, model.stateLayout),
++          "halved commands shared a cache namespace with whole ones");
++  mixer.mixer->pairRows = 0;
+   mixer.mixer->split = false;
+   const auto gates = persistentCacheNamespace(mixer, model.stateLayout);
+   mixer.mixer->minimumRows = 512;
+diff --git a/runtime/engine/RuntimeResources.mm b/runtime/engine/RuntimeResources.mm
+index 65e287ed3472ee213f022730dd04980ebb2d1af3..3318b4456ea8911ea0a53ecdbd4852e049d1e208 100644
+--- a/runtime/engine/RuntimeResources.mm
++++ b/runtime/engine/RuntimeResources.mm
+@@ -630,8 +630,11 @@ std::string persistentCacheNamespace(const RuntimeCacheIdentity &identity,
+   // So is auto's activations line: bf16 activations, asked for or a model's default, compute other pages and states.
+   if (identity.activations == ops::Int8Activations::Off) canonical << "activations bf16\n";
+   // The projection set and threshold both change which values are computed in FP16.
+-  if (identity.mixer)
+-    canonical << "mixer fp16 " << identity.mixer->mode() << ' ' << identity.mixer->minimumRows << '\n';
++  if (identity.mixer) {
++    canonical << "mixer fp16 " << identity.mixer->mode() << ' ' << identity.mixer->minimumRows;
++    if (identity.mixer->pairRows) canonical << " pairs " << identity.mixer->pairRows;
++    canonical << '\n';
++  }
+   // 128 bits name it.
+   return model::weightDigest(canonical.str()).substr(0, CacheDirectory::kNamespaceDigits);
+ }
+diff --git a/runtime/engine/Scheduler.cpp b/runtime/engine/Scheduler.cpp
+index 26fcab389931368cc14202d3f95cd7788aaa09ed..060350f729f8512e7f2f68ceb6776acfbe5cbdf1 100644
+--- a/runtime/engine/Scheduler.cpp
++++ b/runtime/engine/Scheduler.cpp
+@@ -43,8 +43,6 @@ bool holds(std::span<const BatchItem> items, uint64_t id) noexcept {
+   return std::ranges::any_of(items, [id](const BatchItem &item) { return item.requestId == id; });
+ }
+ 
+-// The fewest rows of a second chunk beside the first (CommandLimits::pipelinesChunks).
+-constexpr uint32_t kPipelinedRows = 640;
+ // How long after two requests were last in the engine at once a lane's chunks
+ // run one a command again: a prompt that arrives beside a pair waits for both
+ // chunks, about 1 s more on an M1 Max, and under steady concurrent requests
+@@ -683,7 +681,7 @@ std::optional<Scheduler::Planned> Scheduler::planPrefill(std::vector<Lane> ready
+   // of it to pay.
+   const bool quiet = !sharedAt_ || *starvationTick_ - *sharedAt_ >= kPipelineQuietMilliseconds;
+   if (config_.limits.pipelinesChunks && quiet && !group && !cut && !promotion && ready.size() == 1 && unitRows == kChunk &&
+-      leader.remaining() >= kChunk + kPipelinedRows && leader.shape.rowCap >= kChunk + kPipelinedRows) {
++      leader.remaining() >= kChunk + config_.limits.pipelinedRows && leader.shape.rowCap >= kChunk + config_.limits.pipelinedRows) {
+     std::vector<model::PrefillLane> pair = lanes;
+     pair.front().rows = std::min({leader.remaining(), 2 * kChunk, config_.limits.commandRows, leader.shape.rowCap});
+     if (withinPairs(pair)) {
+diff --git a/runtime/model/CommandCost.hpp b/runtime/model/CommandCost.hpp
+index a8aa224eac75958f9befc5f0a0ea08282f351812..b75b50e5f412e5985a69d5d4652f8bfec372263a 100644
+--- a/runtime/model/CommandCost.hpp
++++ b/runtime/model/CommandCost.hpp
+@@ -43,6 +43,7 @@ struct CommandLimits final {
+                                  // 1 with the readers (KvHistoryStream), 0 for K/V that does not spill
+   bool streamsWeights = false;   // the target's weights stream from the SSD (ExpertStore): its commands run in
+                                  // layer passes, as a pass reads only its layers' weights
++  uint32_t pipelinedRows = 640;  // the fewest rows past a chunk that pipelinesChunks takes in its command
+   bool pipelinesChunks = false;  // one lane's two chunks run faster in one command than in two, whole (no passes)
+   // CommandWork::layerAttentionPairs one attention layer of a command, or of one pass of it, may compute:
+   // denseAttentionPairs(nativeContextTokens - prefillTokenBudget, prefillTokenBudget), the pairs of a full chunk
+diff --git a/runtime/model/ModelFactory.hpp b/runtime/model/ModelFactory.hpp
+index a51863a1ff77c76b61d4723d113fe2278cca0bab..203768d9e76fb7c148197093659938ef46372303 100644
+--- a/runtime/model/ModelFactory.hpp
++++ b/runtime/model/ModelFactory.hpp
+@@ -233,6 +233,9 @@ struct AneMixerSetting final {
+   // Paired chunks' GDN Q and K run in fp16 too (ops::AneMixer::configuredQueryKey),
+   // so states cached with and without it are not the same.
+   bool queryKey = false;
++  // The fewest rows of a paired chunk (ops::AneMixer::configuredPairRows), 0
++  // where commands of a chunk's rows run whole.
++  uint32_t pairRows = 0;
+   [[nodiscard]] std::string_view mode() const noexcept {
+     return !split ? "gates" : queryKey ? "vq_gates_qk" : "vq_gates";
+   }
+diff --git a/runtime/model/Qwen4ExpTarget.cpp b/runtime/model/Qwen4ExpTarget.cpp
+index 3e21c531274d494260d51ab9f28750775064d99c..98d3f0e0462480e70ffd1b420c9557dae969dba7 100644
+--- a/runtime/model/Qwen4ExpTarget.cpp
++++ b/runtime/model/Qwen4ExpTarget.cpp
+@@ -146,7 +146,7 @@ std::vector<metal::MetalBuffer> Qwen4ExpTarget::addPrefill(metal::CommandGraph &
+     for (PrefillStep &step : steps) step.aneMixer = nullptr;
+     pipelined = false;
+   }
+-  if (pipelined && !steps.back().aneMixer->offloads(steps.back().rows)) steps.back().aneMixer = nullptr;
++  if (pipelined && !steps.back().aneMixer->offloads(steps.back().rows, true)) steps.back().aneMixer = nullptr;
+   // The inputs of the chunks' rows are written once, for their first layer.
+   const bool begins = !layers.first;
+   for (uint32_t index = 0; index < steps.size(); ++index) {
+diff --git a/runtime/model/QwenTarget.cpp b/runtime/model/QwenTarget.cpp
+index 0247fafaaab8e64dfad0b2d899f81267f4e4a02c..1a1166fcf51706251729f7e45d94a440e12289b7 100644
+--- a/runtime/model/QwenTarget.cpp
++++ b/runtime/model/QwenTarget.cpp
+@@ -194,7 +194,7 @@ ops::AneMixer *QwenTarget::mixerOf(std::span<const QwenTargetPrefillChunk> chunk
+   // Two chunks run a layer apart (Qwen4ExpTarget::addPipelined); the second
+   // may hold fewer rows than the Neural Engine takes.
+   if (chunks.size() == 2 && aneMixer->pairs() && geometry_.hyperConnections)
+-    return aneMixer->offloads(chunks.front().rows) ? aneMixer : nullptr;
++    return aneMixer->offloads(chunks.front().rows, true) ? aneMixer : nullptr;
+   if (chunks.size() != 1) return nullptr;
+   if (uint64_t{layers.end} * (aneMixer->split() ? 2ULL : 1ULL) > ops::AneMixer::kMostInFlight) return nullptr;
+   return aneMixer->offloads(chunks.front().rows) ? aneMixer : nullptr;
+diff --git a/runtime/model/Runtime.cpp b/runtime/model/Runtime.cpp
+index d665bf02373b5cb71d4274be4a3409644b64db8f..c4d8e2b6a021bcacbf91746f43890ccba2d4c122 100644
+--- a/runtime/model/Runtime.cpp
++++ b/runtime/model/Runtime.cpp
+@@ -2147,7 +2147,9 @@ struct Runtime::Impl {
+     // pipelined steps run (ops::AneFfn::firstStepRows).
+     uint32_t rows = 0;
+     for (const ModelBatchItem &item : items) rows += item.tokenCount;
+-    const uint32_t firstRows = aneFfn ? aneFfn->firstStepRows(rows) : kPrefillRows;
++    const uint32_t firstRows = aneFfn                                  ? aneFfn->firstStepRows(rows)
++                               : aneMixer && geometry.pipelinedChunks ? aneMixer->firstChunkRows(rows)
++                                                                      : kPrefillRows;
+     const auto full = [&](const PrefillChunk &chunk) {
+       return chunk.rows == (chunks.size() == 1 ? firstRows : kPrefillRows);
+     };
+@@ -5464,7 +5466,7 @@ bool mixerPipelinesChunks() noexcept { return ops::AneMixer::configuredPair(); }
+ std::optional<AneMixerSetting> AneMixerSetting::configured(const DeviceCapabilities &device, bool enabled) {
+   if (!device.isApple7Or8() || !enabled || !ops::AneMixer::configuredEnabled()) return std::nullopt;
+   return AneMixerSetting{ops::AneMixer::configuredSplit(), ops::AneMixer::configuredMinimumRows(),
+-                         ops::AneMixer::configuredQueryKey()};
++                         ops::AneMixer::configuredQueryKey(), ops::AneMixer::configuredPairRows()};
+ }
+ 
+ std::unique_ptr<ops::AneMixer> AneMixerSetting::start(
+diff --git a/runtime/model/RuntimeArenas.hpp b/runtime/model/RuntimeArenas.hpp
+index b13b5f5ea4af58e6f91385de1d5a8ceb73a0b0aa..d0d781a618b35e31b4424d4cf2a1526c11c6257e 100644
+--- a/runtime/model/RuntimeArenas.hpp
++++ b/runtime/model/RuntimeArenas.hpp
+@@ -11,6 +11,7 @@
+ #include "Checked.hpp"
+ #include "metal/MetalBackend.hpp"
+ #include "metal/abi/Sampling.h"
++#include "ops/AneMixer.hpp"
+ #include "ops/ExecutionPlans.hpp"
+ #include "ops/LaneRows.hpp"
+ #include "ops/PagedKv.hpp"
+@@ -204,6 +205,7 @@ struct RuntimeGeometry final {
+           .lanes = geometry.target.lanes,
+           .indexPageLanes = geometry.spilledKv ? 1u : 0u,
+           .streamsWeights = geometry.streamedExperts,
++          .pipelinedRows = ops::AneMixer::configuredPairRows() ? 64u : 640u,
+           .pipelinesChunks = geometry.pipelinedChunks,
+           .attentionPairs = denseAttentionPairs(geometry.target.nativeContextTokens - kPrefillRows, kPrefillRows)};
+ }
+diff --git a/runtime/ops/AneMixer.cpp b/runtime/ops/AneMixer.cpp
+index 3f525990c443b91c193db361beba3d42f9446c94..b04a20e7184e0f3981b8ccd7af7d0e4685c89799 100644
+--- a/runtime/ops/AneMixer.cpp
++++ b/runtime/ops/AneMixer.cpp
+@@ -163,6 +163,13 @@ bool AneMixer::configuredQueryKey() noexcept {
+   return std::string_view(env) != "0" && std::string_view(env) != "off" && std::string_view(env) != "false";
+ }
+ 
++uint32_t AneMixer::configuredPairRows() noexcept {
++  const char *env = std::getenv("SPLASH_ANE_MIXER_PAIR_ROWS");
++  if (!configuredPair() || !env || !*env) return 0;
++  const unsigned long parsed = std::strtoul(env, nullptr, 10);
++  return parsed ? static_cast<uint32_t>(std::clamp<unsigned long>(parsed, kMinimumFunctionRows, kMaximumRows)) : 0;
++}
++
+ const char *AneMixer::unsupported(std::span<const MixerOffloadLayer> layers, bool split) noexcept {
+   if (layers.empty()) return "ANE mixer offload has no layers";
+   const uint64_t evals = uint64_t{layers.size()} * (split ? 2ULL : 1ULL);
+@@ -240,7 +247,8 @@ AneMixer::AneMixer(metal::MetalBackend &backend, std::span<const MixerOffloadLay
+   hidden_ = first.fullAttention ? first.attnQ->inputSize : first.gdnZ->inputSize;
+   gateWidth_ = first.fullAttention ? first.attnQ->outputSize / 2u : first.gdnZ->outputSize;
+   minimumRows_ = std::clamp(minimumRows, kMinimumFunctionRows, kMaximumRows);
+-  functionRows_ = functionSizes(minimumRows_);
++  pairRows_ = split_ ? std::min(configuredPairRows(), minimumRows_) : 0;
++  functionRows_ = functionSizes(pairRows_ ? pairRows_ : minimumRows_);
+ 
+   for (const MixerOffloadLayer &src : layers) {
+     BlockWeights gpu;
+@@ -353,8 +361,14 @@ void AneMixer::allocate(std::function<bool()> interrupted) {
+   }
+ }
+ 
+-bool AneMixer::offloads(uint32_t rows) const {
+-  return rows >= minimumRows_ && rows <= kMaximumRows && !handoff_->retired() && !released_;
++uint32_t AneMixer::firstChunkRows(uint32_t rows) const {
++  // Each half's rows past the first fill whole 128-row functions.
++  const uint32_t half = (rows / 2 + 127) / 128 * 128;
++  return pairRows_ && half <= kMaximumRows && rows >= half + pairRows_ && offloads(half, true) ? half : kMaximumRows;
++}
++
++bool AneMixer::offloads(uint32_t rows, bool paired) const {
++  return rows >= (paired && pairRows_ ? pairRows_ : minimumRows_) && rows <= kMaximumRows && !handoff_->retired() && !released_;
+ }
+ 
+ bool AneMixer::begin() {
+@@ -500,7 +514,7 @@ void AneMixer::turn(metal::CommandGraph &graph, uint32_t slot) {
+   std::optional<Turned> next = std::exchange(packed_.at(slot), std::nullopt);
+   if (!next) return;
+   const uint64_t ready = handoff_->next(), doneA = handoff_->next(), doneB = handoff_->next();
+-  const uint64_t doneC = turnsQueryKey(next->layer) ? handoff_->next() : 0;
++  const uint64_t doneC = turnsQueryKey(next->layer, next->rows) ? handoff_->next() : 0;
+   if (++joined_ >= kPermitCount) throw std::logic_error("ANE mixer command takes more turns than it has permits");
+   memory_.permit = backend_.view(memory_.permits, uint64_t{joined_} * kPermitStride, sizeof(uint32_t));
+   next->permit = memory_.permit;
+@@ -527,7 +541,7 @@ void AneMixer::unpack(metal::CommandGraph &graph, uint32_t slot, const metal::Me
+   if (!step) throw std::logic_error("ANE mixer unpack() called without a turn");
+   addUnpack(graph, slot, step->permit, Part::First, packed, step->layer, step->rows);
+   addUnpack(graph, slot, step->permit, Part::Gate, packed, step->layer, step->rows);
+-  if (turnsQueryKey(step->layer)) addUnpack(graph, slot, step->permit, Part::QueryKey, packed, step->layer, step->rows);
++  if (turnsQueryKey(step->layer, step->rows)) addUnpack(graph, slot, step->permit, Part::QueryKey, packed, step->layer, step->rows);
+ }
+ 
+ void AneMixer::cancelPending(const std::string &reason) {
+diff --git a/runtime/ops/AneMixer.hpp b/runtime/ops/AneMixer.hpp
+index 7a0d11640f572e208a8f8fb92316a87e71333791..b7c898da152e6c13e0ef5c0508d23cd3640025d3 100644
+--- a/runtime/ops/AneMixer.hpp
++++ b/runtime/ops/AneMixer.hpp
+@@ -65,6 +65,10 @@ public:
+   // Whether two chunks a layer apart also leave their GDN layers' Q and K to
+   // the ANE: the GPU projects only beta and alpha (SPLASH_ANE_MIXER_QK).
+   [[nodiscard]] static bool configuredQueryKey() noexcept;
++  // The fewest rows of a chunk the ANE takes beside another
++  // (SPLASH_ANE_MIXER_PAIR_ROWS); 0 leaves them minimumRows(), and a command
++  // of one chunk's rows whole.
++  [[nodiscard]] static uint32_t configuredPairRows() noexcept;
+   [[nodiscard]] static const char *unsupported(std::span<const MixerOffloadLayer> layers, bool split) noexcept;
+   [[nodiscard]] static uint64_t plannedBytes(std::span<const MixerOffloadLayer> layers, bool split);
+ 
+@@ -98,7 +102,8 @@ public:
+   // the last one started.
+   [[nodiscard]] bool turned(uint32_t slot) const { return turned_.at(slot).has_value(); }
+   [[nodiscard]] std::span<const Projection> turnedGpuProjections(uint32_t slot) const {
+-    return turnedProjections_.at(turned_.at(slot)->layer);
++    const Turned &turned = *turned_.at(slot);
++    return (turnsQueryKey(turned.layer, turned.rows) ? turnedProjections_ : gpuProjections_).at(turned.layer);
+   }
+   void unpack(metal::CommandGraph &graph, uint32_t slot, const metal::MetalBuffer &packed);
+ 
+@@ -107,7 +112,10 @@ public:
+   // layout of the original input projection.
+   [[nodiscard]] std::span<const Projection> activeGpuProjections() const { return gpuProjections_.at(pending_->layer); }
+ 
+-  [[nodiscard]] bool offloads(uint32_t rows) const;
++  [[nodiscard]] bool offloads(uint32_t rows, bool paired = false) const;
++  // The rows of a command's first chunk: half of a command the ANE takes as
++  // two chunks, else a whole chunk's.
++  [[nodiscard]] uint32_t firstChunkRows(uint32_t rows) const;
+ 
+   bool begin();
+   // Packs `normalized` [rows, hidden] BF16 for `layer`, signals ANE, and
+@@ -199,8 +207,12 @@ private:
+   uint32_t addPack(metal::CommandGraph &graph, uint32_t slot, const metal::MetalBuffer &permit,
+                    const metal::MetalBuffer &normalized, uint32_t rows);
+   void queue(const Job &job, uint32_t slot = 0);
+-  [[nodiscard]] bool turnsQueryKey(uint32_t layer) const {
+-    return queryKey_ && !layerSpecs_.at(layer).fullAttention;
++  // A halved command of one chunk's rows keeps its Q and K on the GPU: in
++  // fp16 they raised its logits' KL from 0.0099 to 0.0137 (128 prompts of
++  // 1600 tokens), which a longer command's did not (2700 tokens).
++  static constexpr uint32_t kQueryKeyRows = 1025;
++  [[nodiscard]] bool turnsQueryKey(uint32_t layer, uint32_t rows) const {
++    return queryKey_ && rows >= kQueryKeyRows && !layerSpecs_.at(layer).fullAttention;
+   }
+   void warnStopped();
+   // After an evaluation stalled or failed: a later command may offload again
+@@ -217,6 +229,8 @@ private:
+   uint32_t hidden_ = 0;
+   uint32_t gateWidth_ = 0;
+   uint32_t minimumRows_ = kDefaultMinimumRows;
++  // As configuredPairRows, 0 without it.
++  uint32_t pairRows_ = 0;
+   std::vector<uint32_t> functionRows_;
+   std::vector<LayerSpec> layerSpecs_;
+   std::vector<std::vector<Projection>> gpuProjections_;
