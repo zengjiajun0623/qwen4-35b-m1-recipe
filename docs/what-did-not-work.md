@@ -73,6 +73,9 @@ A token attends to at most about 2,048 earlier ones, so the cost levels off. The
 eight neighbouring tokens wants. Reading them for each token alone would do less arithmetic but more memory traffic.
 By estimate that saves about 6% of the whole at 180,000 tokens and nothing at 8,000.
 
+One thing is not explained: at 180,000 tokens the whole takes 219 to 220 s in three runs, 6 to 7% more than its steps
+timed one by one (206 s). Up to 60,000 tokens the two agree. The share at 180,000 may therefore be higher than shown.
+
 ## Not tried
 
 High Power Mode
