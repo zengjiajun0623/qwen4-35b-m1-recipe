@@ -1,0 +1,240 @@
+{"engine": "ours", "kind": "prefill", "want": 512, "prompt_tokens": 548, "ttft": 0.61442004237324, "tok_s": 891.8979886842753}
+{"engine": "ours", "kind": "prefill", "want": 512, "prompt_tokens": 549, "ttft": 0.6118614580482244, "tok_s": 897.2619418638558}
+{"engine": "ours", "kind": "prefill", "want": 2048, "prompt_tokens": 2080, "ttft": 1.9015097916126251, "tok_s": 1093.867625175888}
+{"engine": "ours", "kind": "prefill", "want": 2048, "prompt_tokens": 2084, "ttft": 1.9098377088084817, "tok_s": 1091.192194178727}
+{"engine": "ours", "kind": "prefill", "want": 4096, "prompt_tokens": 4133, "ttft": 3.363771333359182, "tok_s": 1228.6804275344837}
+{"engine": "ours", "kind": "prefill", "want": 4096, "prompt_tokens": 4132, "ttft": 3.3236569594591856, "tok_s": 1243.208926312403}
+{"engine": "ours", "kind": "prefill", "want": 8192, "prompt_tokens": 8229, "ttft": 6.7224470833316445, "tok_s": 1224.1078134186976}
+{"engine": "ours", "kind": "prefill", "want": 8192, "prompt_tokens": 8228, "ttft": 6.715361249633133, "tok_s": 1225.25054038597}
+{"engine": "ours", "kind": "prefill", "want": 16384, "prompt_tokens": 16421, "ttft": 13.779930499382317, "tok_s": 1191.6605820861048}
+{"engine": "ours", "kind": "prefill", "want": 16384, "prompt_tokens": 16421, "ttft": 13.723025874234736, "tok_s": 1196.6019849041286}
+{"engine": "ours", "kind": "prefill", "want": 32768, "prompt_tokens": 32806, "ttft": 28.46327175013721, "tok_s": 1152.5730523175662}
+{"engine": "ours", "kind": "prefill", "want": 32768, "prompt_tokens": 32806, "ttft": 28.299510332755744, "tok_s": 1159.242672903359}
+{"engine": "ours", "kind": "decode", "n": 0, "tokens": 512, "chunks": 512, "seconds": 3.4515448324382305, "tok_s": 148.0496487246903, "head": "# LRU Cache Implementation in Python\n\n```python\nfrom collections import OrderedD"}
+{"engine": "ours", "kind": "decode", "n": 1, "tokens": 512, "chunks": 512, "seconds": 3.4618848748505116, "tok_s": 147.60745041299666, "head": "# CSV Parser with Quoted Fields\n\n## The Function\n\n```javascript\n/**\n * Parses a "}
+{"engine": "ours", "kind": "decode", "n": 2, "tokens": 512, "chunks": 507, "seconds": 4.477764667011797, "tok_s": 114.11944083720952, "head": "# B-Tree Node Splitting During Insertion\n\n## Core Concept\n\nWhen a node becomes *"}
+{"engine": "ours", "kind": "decode", "n": 3, "tokens": 399, "chunks": 398, "seconds": 2.6352412505075336, "tok_s": 151.0298155523132, "head": "# Proof that $\\sqrt{3}$ is Irrational\n\nWe proceed by **contradiction**.\n\n## Setu"}
+{"engine": "ours", "kind": "decode", "n": 4, "tokens": 240, "chunks": 239, "seconds": 2.5300916666164994, "tok_s": 94.46298059216785, "head": "**Subject:** Leaking Tap in the Kitchen \u2013 Request for Repair\n\nDear [Landlord's N"}
+{"engine": "ours", "kind": "decode", "n": 5, "tokens": 397, "chunks": 396, "seconds": 5.609848749823868, "tok_s": 70.59013846183164, "head": "# The Bottle at Low Tide\n\nMaren found it wedged between two rocks at the base of"}
+{"engine": "ours", "kind": "decode", "n": 6, "tokens": 430, "chunks": 429, "seconds": 3.471033916808665, "tok_s": 123.59429791871086, "head": "```json\n[\n  { \"name\": \"Maren Solberg\", \"age\": 34, \"role\": \"Data Analyst\", \"city\""}
+{"engine": "ours", "kind": "decode", "n": 7, "tokens": 512, "chunks": 512, "seconds": 8.072836208157241, "tok_s": 63.29869538089442, "head": "# \u7b2c\u4e00\u6b21\u4e16\u754c\u5927\u6218\u7684\u516b\u4e2a\u4e3b\u8981\u539f\u56e0\n\n## \u4e00\u3001\u519b\u56fd\u4e3b\u4e49\u4e0e\u519b\u5907\u7ade\u8d5b\n19\u4e16\u7eaa\u672b\u81f320\u4e16\u7eaa\u521d\uff0c\u6b27\u6d32\u5217\u5f3a\u5927\u529b\u6269\u5145\u519b\u5907\uff0c\u5c24\u5176\u662f\u82f1\u5fb7\u4e4b\u95f4\u7684\u6d77\u519b\u7ade\u8d5b\u6108\u6f14\u6108\u70c8\u3002\u5404\u56fd\u519b\u65b9\u5f71\u54cd\u529b"}
+{"engine": "stock", "kind": "prefill", "want": 512, "prompt_tokens": 548, "ttft": 0.6348517090082169, "tok_s": 863.1937068517954}
+{"engine": "stock", "kind": "prefill", "want": 512, "prompt_tokens": 549, "ttft": 0.6327629573643208, "tok_s": 867.6234814483724}
+{"engine": "stock", "kind": "prefill", "want": 2048, "prompt_tokens": 2080, "ttft": 2.2158850003033876, "tok_s": 938.6768716405486}
+{"engine": "stock", "kind": "prefill", "want": 2048, "prompt_tokens": 2084, "ttft": 2.235042999498546, "tok_s": 932.4205397692867}
+{"engine": "stock", "kind": "prefill", "want": 4096, "prompt_tokens": 4133, "ttft": 4.400098874233663, "tok_s": 939.297074482177}
+{"engine": "stock", "kind": "prefill", "want": 4096, "prompt_tokens": 4132, "ttft": 4.39199679158628, "tok_s": 940.8021444632304}
+{"engine": "stock", "kind": "prefill", "want": 8192, "prompt_tokens": 8229, "ttft": 8.890743792057037, "tok_s": 925.5693553279269}
+{"engine": "stock", "kind": "prefill", "want": 8192, "prompt_tokens": 8228, "ttft": 8.970642583444715, "tok_s": 917.2141152056088}
+{"engine": "stock", "kind": "prefill", "want": 16384, "prompt_tokens": 16421, "ttft": 18.179473541676998, "tok_s": 903.2714815615731}
+{"engine": "stock", "kind": "prefill", "want": 16384, "prompt_tokens": 16421, "ttft": 18.259493541903794, "tok_s": 899.3130046195079}
+{"engine": "stock", "kind": "prefill", "want": 32768, "prompt_tokens": 32806, "ttft": 37.39287291653454, "tok_s": 877.3329632421396}
+{"engine": "stock", "kind": "prefill", "want": 32768, "prompt_tokens": 32806, "ttft": 37.136090750806034, "tok_s": 883.3993922553076}
+{"engine": "stock", "kind": "decode", "n": 0, "tokens": 512, "chunks": 512, "seconds": 3.886266707442701, "tok_s": 131.4886595460289, "head": "```python\nfrom collections import OrderedDict\nfrom typing import Any, Optional\n\n"}
+{"engine": "stock", "kind": "decode", "n": 1, "tokens": 512, "chunks": 512, "seconds": 3.202220583334565, "tok_s": 159.57676453003148, "head": "# CSV Parser with Quoted Fields\n\n## JavaScript Function\n\n```javascript\n/**\n * Pa"}
+{"engine": "stock", "kind": "decode", "n": 2, "tokens": 512, "chunks": 508, "seconds": 4.543810333125293, "tok_s": 112.46068003206626, "head": "# B-Tree Node Splitting During Insertion\n\n## Core Concept\n\nWhen a node becomes *"}
+{"engine": "stock", "kind": "decode", "n": 3, "tokens": 443, "chunks": 442, "seconds": 2.916710000485182, "tok_s": 151.54060565722176, "head": "# Proof that $\\sqrt{3}$ is Irrational\n\nWe proceed by **contradiction**.\n\n## Setu"}
+{"engine": "stock", "kind": "decode", "n": 4, "tokens": 202, "chunks": 201, "seconds": 2.1528849164023995, "tok_s": 93.3630954765028, "head": "**Subject:** Leaking Kitchen Tap \u2013 Request for Repair\n\nDear [Landlord's Name],\n\n"}
+{"engine": "stock", "kind": "decode", "n": 5, "tokens": 444, "chunks": 443, "seconds": 6.449374749325216, "tok_s": 68.68882910647271, "head": "# The Bottle at Low Tide\n\nMaren found it wedged between two rocks on the seaward"}
+{"engine": "stock", "kind": "decode", "n": 6, "tokens": 512, "chunks": 512, "seconds": 4.032195583917201, "tok_s": 126.72996370468054, "head": "```json\n[\n  {\n    \"name\": \"Elara Voss\",\n    \"age\": 34,\n    \"role\": \"Machine Lear"}
+{"engine": "stock", "kind": "decode", "n": 7, "tokens": 512, "chunks": 511, "seconds": 8.0863152500242, "tok_s": 63.193183075377966, "head": "# \u7b2c\u4e00\u6b21\u4e16\u754c\u5927\u6218\u7684\u516b\u5927\u4e3b\u8981\u539f\u56e0\n\n## \u4e00\u3001\u519b\u56fd\u4e3b\u4e49\u4e0e\u519b\u4e8b\u7ade\u8d5b\n19\u4e16\u7eaa\u672b\u81f320\u4e16\u7eaa\u521d\uff0c\u6b27\u6d32\u5217\u5f3a\u7eb7\u7eb7\u6269\u5145\u519b\u5907\u3001\u53d1\u5c55\u519b\u4e8b\u529b\u91cf\u3002\u5fb7\u56fd\u4e0e\u82f1\u56fd\u4e4b\u95f4\u5c55\u5f00\u6fc0\u70c8\u7684\u6d77\u519b\u519b\u5907\u7ade"}
+{"engine": "llamacpp", "kind": "prefill", "want": 512, "prompt_tokens": 548, "ttft": 1.2240781672298908, "tok_s": 447.68382826411573}
+{"engine": "llamacpp", "kind": "prefill", "want": 512, "prompt_tokens": 549, "ttft": 0.8984244158491492, "tok_s": 611.0697687140555}
+{"engine": "llamacpp", "kind": "prefill", "want": 2048, "prompt_tokens": 2080, "ttft": 3.23666900023818, "tok_s": 642.6359939329406}
+{"engine": "llamacpp", "kind": "prefill", "want": 2048, "prompt_tokens": 2084, "ttft": 3.195617999881506, "tok_s": 652.1430283836413}
+{"engine": "llamacpp", "kind": "prefill", "want": 4096, "prompt_tokens": 4133, "ttft": 6.5363438334316015, "tok_s": 632.3106778533959}
+{"engine": "llamacpp", "kind": "prefill", "want": 4096, "prompt_tokens": 4132, "ttft": 6.549307542853057, "tok_s": 630.90639322764}
+{"engine": "llamacpp", "kind": "prefill", "want": 8192, "prompt_tokens": 8229, "ttft": 13.405996000394225, "tok_s": 613.8298116572623}
+{"engine": "llamacpp", "kind": "prefill", "want": 8192, "prompt_tokens": 8228, "ttft": 13.407349625602365, "tok_s": 613.6932525641013}
+{"engine": "llamacpp", "kind": "prefill", "want": 16384, "prompt_tokens": 16421, "ttft": 27.360720208846033, "tok_s": 600.1669500896728}
+{"engine": "llamacpp", "kind": "prefill", "want": 16384, "prompt_tokens": 16421, "ttft": 27.381747165694833, "tok_s": 599.7060706401166}
+{"engine": "llamacpp", "kind": "prefill", "want": 32768, "prompt_tokens": 32806, "ttft": 55.92590920813382, "tok_s": 586.5975263434559}
+{"engine": "llamacpp", "kind": "prefill", "want": 32768, "prompt_tokens": 32806, "ttft": 55.98317779228091, "tok_s": 585.9974601963979}
+{"engine": "llamacpp", "kind": "decode", "n": 0, "tokens": 512, "chunks": 512, "seconds": 11.371464416384697, "tok_s": 44.93704427933839, "head": "```python\nfrom collections import OrderedDict\nfrom typing import Any, Optional\n\n"}
+{"engine": "llamacpp", "kind": "decode", "n": 1, "tokens": 512, "chunks": 512, "seconds": 11.382055125199258, "tok_s": 44.895231518311085, "head": "# CSV Parser with Quoted Fields\n\n## JavaScript Function\n\n```javascript\n/**\n * Pa"}
+{"engine": "llamacpp", "kind": "decode", "n": 2, "tokens": 512, "chunks": 508, "seconds": 11.33015020750463, "tok_s": 45.10090251597321, "head": "# B-Tree Node Splitting During Insertion\n\n## Core Concept\n\nWhen a node becomes *"}
+{"engine": "llamacpp", "kind": "decode", "n": 3, "tokens": 353, "chunks": 352, "seconds": 7.839897375553846, "tok_s": 44.89854689904447, "head": "# Proof that $\\sqrt{3}$ is Irrational\n\n## Proof by Contradiction\n\n**Assume** $\\s"}
+{"engine": "llamacpp", "kind": "decode", "n": 4, "tokens": 255, "chunks": 254, "seconds": 5.651074084453285, "tok_s": 44.94720759346996, "head": "**Subject:** Leaking Kitchen Tap \u2014 Request for Repair\n\nDear [Landlord's Name],\n\n"}
+{"engine": "llamacpp", "kind": "decode", "n": 5, "tokens": 405, "chunks": 404, "seconds": 8.964800249785185, "tok_s": 45.065142417387456, "head": "# The Bottle at Low Tide\n\nMaren found it wedged between two rocks at the base of"}
+{"engine": "llamacpp", "kind": "decode", "n": 6, "tokens": 420, "chunks": 419, "seconds": 9.31430900003761, "tok_s": 44.98455011513018, "head": "```json\n[\n  { \"name\": \"Maren Solberg\", \"age\": 34, \"role\": \"Data Analyst\", \"city\""}
+{"engine": "llamacpp", "kind": "decode", "n": 7, "tokens": 512, "chunks": 510, "seconds": 11.396935124881566, "tok_s": 44.83661566910167, "head": "# \u7b2c\u4e00\u6b21\u4e16\u754c\u5927\u6218\u7684\u516b\u5927\u4e3b\u8981\u539f\u56e0\n\n## \u4e00\u3001\u519b\u56fd\u4e3b\u4e49\u4e0e\u519b\u4e8b\u7ade\u8d5b\n19\u4e16\u7eaa\u672b\u81f320\u4e16\u7eaa\u521d\uff0c\u6b27\u6d32\u5217\u5f3a\u7eb7\u7eb7\u6269\u5145\u519b\u5907\u3001\u53d1\u5c55\u519b\u4e8b\u529b\u91cf\u3002\u5fb7\u56fd\u4e0e\u82f1\u56fd\u5c55\u5f00\u6fc0\u70c8\u7684\u6d77\u519b\u519b\u5907\u7ade\u8d5b\uff0c"}
+{"engine": "llamacpp2", "kind": "prefill", "want": 512, "prompt_tokens": 548, "ttft": 0.8883213754743338, "tok_s": 616.8938574819124}
+{"engine": "llamacpp2", "kind": "prefill", "want": 512, "prompt_tokens": 549, "ttft": 0.8880857909098268, "tok_s": 618.1835196772602}
+{"engine": "llamacpp2", "kind": "prefill", "want": 2048, "prompt_tokens": 2080, "ttft": 3.152536915615201, "tok_s": 659.7860883713391}
+{"engine": "llamacpp2", "kind": "prefill", "want": 2048, "prompt_tokens": 2084, "ttft": 3.1835026247426867, "tok_s": 654.6248725547835}
+{"engine": "llamacpp2", "kind": "prefill", "want": 4096, "prompt_tokens": 4133, "ttft": 6.521509790793061, "tok_s": 633.7489527095225}
+{"engine": "llamacpp2", "kind": "prefill", "want": 4096, "prompt_tokens": 4132, "ttft": 6.545822416432202, "tok_s": 631.2423003757784}
+{"engine": "llamacpp2", "kind": "prefill", "want": 8192, "prompt_tokens": 8229, "ttft": 13.405114292167127, "tok_s": 613.8701857102678}
+{"engine": "llamacpp2", "kind": "prefill", "want": 8192, "prompt_tokens": 8228, "ttft": 13.397420541383326, "tok_s": 614.1480723535184}
+{"engine": "llamacpp2", "kind": "prefill", "want": 16384, "prompt_tokens": 16421, "ttft": 27.3575008334592, "tok_s": 600.2375765229451}
+{"engine": "llamacpp2", "kind": "prefill", "want": 16384, "prompt_tokens": 16421, "ttft": 27.35990395769477, "tok_s": 600.184855377817}
+{"engine": "llamacpp2", "kind": "prefill", "want": 32768, "prompt_tokens": 32806, "ttft": 55.88267558347434, "tok_s": 587.0513474430243}
+{"engine": "llamacpp2", "kind": "prefill", "want": 32768, "prompt_tokens": 32806, "ttft": 55.98422733321786, "tok_s": 585.9864744535786}
+{"engine": "llamacpp2", "kind": "decode", "n": 0, "tokens": 512, "chunks": 512, "seconds": 11.046773082576692, "tok_s": 46.257852513143845, "head": "# LRU Cache in Python\n\n```python\nfrom collections import OrderedDict\nfrom typing"}
+{"engine": "llamacpp2", "kind": "decode", "n": 1, "tokens": 512, "chunks": 512, "seconds": 11.153455583378673, "tok_s": 45.815397405761196, "head": "# CSV Parser with Quoted Fields\n\n## The Function\n\n```javascript\n/**\n * Parses a "}
+{"engine": "llamacpp2", "kind": "decode", "n": 2, "tokens": 512, "chunks": 508, "seconds": 11.105508416891098, "tok_s": 46.01320181098476, "head": "# B-Tree Node Splitting During Insertion\n\n## Core Concept\n\nWhen a B-tree node ov"}
+{"engine": "llamacpp2", "kind": "decode", "n": 3, "tokens": 377, "chunks": 376, "seconds": 8.104643083177507, "tok_s": 46.393159592733774, "head": "# Proof that $\\sqrt{3}$ is Irrational\n\nWe proceed by **contradiction**.\n\n## Setu"}
+{"engine": "llamacpp2", "kind": "decode", "n": 4, "tokens": 246, "chunks": 245, "seconds": 5.336928375065327, "tok_s": 45.90655575305544, "head": "**Subject:** Leaking Tap at [Your Address] \u2013 Request for Repair\n\nDear [Landlord'"}
+{"engine": "llamacpp2", "kind": "decode", "n": 5, "tokens": 512, "chunks": 512, "seconds": 11.138826332986355, "tok_s": 45.87556935749435, "head": "# The Bottle at Low Tide\n\nMaren found it wedged between two rocks on the seaward"}
+{"engine": "llamacpp2", "kind": "decode", "n": 6, "tokens": 512, "chunks": 512, "seconds": 11.036039249971509, "tok_s": 46.30284365845466, "head": "```json\n[\n  {\n    \"name\": \"Elara Voss\",\n    \"age\": 34,\n    \"role\": \"Machine Lear"}
+{"engine": "llamacpp2", "kind": "decode", "n": 7, "tokens": 512, "chunks": 512, "seconds": 11.289335166104138, "tok_s": 45.263958637197774, "head": "# \u7b2c\u4e00\u6b21\u4e16\u754c\u5927\u6218\u7684\u516b\u5927\u4e3b\u8981\u539f\u56e0\n\n## \u4e00\u3001\u519b\u56fd\u4e3b\u4e49\u4e0e\u519b\u5907\u7ade\u8d5b\n19\u4e16\u7eaa\u672b\u81f320\u4e16\u7eaa\u521d\uff0c\u6b27\u6d32\u5217\u5f3a\u7eb7\u7eb7\u6269\u5145\u519b\u5907\u3001\u53d1\u5c55\u519b\u4e8b\u529b\u91cf\u3002\u5fb7\u56fd\u4e0e\u82f1\u56fd\u5c55\u5f00\u6fc0\u70c8\u7684\u6d77\u519b\u519b\u5907\u7ade\u8d5b\uff0c"}
+{"engine": "stock2", "kind": "prefill", "want": 512, "prompt_tokens": 548, "ttft": 0.6407794998958707, "tok_s": 855.2083830538465}
+{"engine": "stock2", "kind": "prefill", "want": 512, "prompt_tokens": 549, "ttft": 0.6390374591574073, "tok_s": 859.104567553638}
+{"engine": "stock2", "kind": "prefill", "want": 2048, "prompt_tokens": 2080, "ttft": 2.3293351652100682, "tok_s": 892.9586566441665}
+{"engine": "stock2", "kind": "prefill", "want": 2048, "prompt_tokens": 2084, "ttft": 2.3515062499791384, "tok_s": 886.2404682183976}
+{"engine": "stock2", "kind": "prefill", "want": 4096, "prompt_tokens": 4133, "ttft": 4.4489530408754945, "tok_s": 928.9826082737616}
+{"engine": "stock2", "kind": "prefill", "want": 4096, "prompt_tokens": 4132, "ttft": 4.433270790614188, "tok_s": 932.0432238761464}
+{"engine": "stock2", "kind": "prefill", "want": 8192, "prompt_tokens": 8229, "ttft": 9.004425290971994, "tok_s": 913.8839774983252}
+{"engine": "stock2", "kind": "prefill", "want": 8192, "prompt_tokens": 8228, "ttft": 9.005932000465691, "tok_s": 913.6200450519208}
+{"engine": "stock2", "kind": "prefill", "want": 16384, "prompt_tokens": 16421, "ttft": 18.291514959186316, "tok_s": 897.7386529568503}
+{"engine": "stock2", "kind": "prefill", "want": 16384, "prompt_tokens": 16421, "ttft": 18.23925095796585, "tok_s": 900.3110948933052}
+{"engine": "stock2", "kind": "prefill", "want": 32768, "prompt_tokens": 32806, "ttft": 37.40740166697651, "tok_s": 876.9922137885707}
+{"engine": "stock2", "kind": "prefill", "want": 32768, "prompt_tokens": 32806, "ttft": 37.300367624498904, "tok_s": 879.5087579365571}
+{"engine": "stock2", "kind": "decode", "n": 0, "tokens": 512, "chunks": 512, "seconds": 3.694479750469327, "tok_s": 138.31446766898242, "head": "```python\nfrom collections import OrderedDict\nfrom typing import Any, Optional\n\n"}
+{"engine": "stock2", "kind": "decode", "n": 1, "tokens": 512, "chunks": 512, "seconds": 3.5567789170891047, "tok_s": 143.6693176359149, "head": "# CSV Parser with Quoted Fields\n\n## The Function\n\n```javascript\n/**\n * Parses a "}
+{"engine": "stock2", "kind": "decode", "n": 2, "tokens": 512, "chunks": 508, "seconds": 3.940678874962032, "tok_s": 129.6730883723489, "head": "# B-Tree Node Splitting During Insertion\n\n## Core Concept\n\nWhen a node becomes *"}
+{"engine": "stock2", "kind": "decode", "n": 3, "tokens": 428, "chunks": 427, "seconds": 2.976133583113551, "tok_s": 143.4747426737761, "head": "# Proof that $\\sqrt{3}$ is Irrational\n\nWe proceed by **contradiction**.\n\n## Setu"}
+{"engine": "stock2", "kind": "decode", "n": 4, "tokens": 203, "chunks": 202, "seconds": 2.2605572501197457, "tok_s": 89.35849777275037, "head": "**Subject: Leaking Kitchen Tap \u2013 Request for Repair**\n\nHi [Landlord's Name],\n\nI "}
+{"engine": "stock2", "kind": "decode", "n": 5, "tokens": 412, "chunks": 411, "seconds": 6.609778958372772, "tok_s": 62.180596747395924, "head": "# The Bottle at Kessel Head\n\nThe morning after the storm, Elkan Voss found it we"}
+{"engine": "stock2", "kind": "decode", "n": 6, "tokens": 431, "chunks": 430, "seconds": 3.570153834298253, "tok_s": 120.44298928214685, "head": "```json\n[\n  { \"name\": \"Maren Solberg\", \"age\": 34, \"role\": \"Data Engineer\", \"city"}
+{"engine": "stock2", "kind": "decode", "n": 7, "tokens": 512, "chunks": 512, "seconds": 8.121028625406325, "tok_s": 62.92306351455974, "head": "# \u7b2c\u4e00\u6b21\u4e16\u754c\u5927\u6218\u7684\u516b\u5927\u4e3b\u8981\u539f\u56e0\n\n## \u4e00\u3001\u519b\u56fd\u4e3b\u4e49\u4e0e\u519b\u5907\u7ade\u8d5b\n19\u4e16\u7eaa\u672b\u81f320\u4e16\u7eaa\u521d\uff0c\u6b27\u6d32\u5217\u5f3a\u7eb7\u7eb7\u6269\u5145\u519b\u5907\u3001\u53d1\u5c55\u519b\u4e8b\u529b\u91cf\u3002\u5fb7\u56fd\u4e0e\u82f1\u56fd\u5c55\u5f00\u6fc0\u70c8\u7684\u6d77\u519b\u519b\u5907\u7ade\u8d5b\uff0c"}
+{"engine": "ours2", "kind": "prefill", "want": 512, "prompt_tokens": 548, "ttft": 0.6144886249676347, "tok_s": 891.7984446479596}
+{"engine": "ours2", "kind": "prefill", "want": 512, "prompt_tokens": 549, "ttft": 0.6097807502374053, "tok_s": 900.3235995663333}
+{"engine": "ours2", "kind": "prefill", "want": 2048, "prompt_tokens": 2080, "ttft": 1.8596491673961282, "tok_s": 1118.4905392195055}
+{"engine": "ours2", "kind": "prefill", "want": 2048, "prompt_tokens": 2084, "ttft": 1.9116390831768513, "tok_s": 1090.1639427337461}
+{"engine": "ours2", "kind": "prefill", "want": 4096, "prompt_tokens": 4133, "ttft": 3.3392497086897492, "tok_s": 1237.703185013289}
+{"engine": "ours2", "kind": "prefill", "want": 4096, "prompt_tokens": 4132, "ttft": 3.3441951666027308, "tok_s": 1235.5738209494446}
+{"engine": "ours2", "kind": "prefill", "want": 8192, "prompt_tokens": 8229, "ttft": 6.731860457919538, "tok_s": 1222.3961045299427}
+{"engine": "ours2", "kind": "prefill", "want": 8192, "prompt_tokens": 8228, "ttft": 6.679586333222687, "tok_s": 1231.812808388428}
+{"engine": "ours2", "kind": "prefill", "want": 16384, "prompt_tokens": 16421, "ttft": 13.763316040858626, "tok_s": 1193.099101354035}
+{"engine": "ours2", "kind": "prefill", "want": 16384, "prompt_tokens": 16421, "ttft": 13.71375312563032, "tok_s": 1197.4110843012022}
+{"engine": "ours2", "kind": "prefill", "want": 32768, "prompt_tokens": 32806, "ttft": 28.46203362569213, "tok_s": 1152.6231902975005}
+{"engine": "ours2", "kind": "prefill", "want": 32768, "prompt_tokens": 32806, "ttft": 28.22005566675216, "tok_s": 1162.5065658056385}
+{"engine": "ours2", "kind": "decode", "n": 0, "tokens": 512, "chunks": 512, "seconds": 3.6055977074429393, "tok_s": 141.72407502510785, "head": "```python\nfrom collections import OrderedDict\nfrom typing import Any, Optional\n\n"}
+{"engine": "ours2", "kind": "decode", "n": 1, "tokens": 512, "chunks": 512, "seconds": 3.5216812500730157, "tok_s": 145.10115019336442, "head": "# CSV Parser with Quoted Fields\n\n## The Function\n\n```javascript\n/**\n * Parses a "}
+{"engine": "ours2", "kind": "decode", "n": 2, "tokens": 512, "chunks": 508, "seconds": 4.607244667597115, "tok_s": 110.91227769905032, "head": "# B-Tree Node Splitting During Insertion\n\n## Core Concept\n\nWhen a node becomes *"}
+{"engine": "ours2", "kind": "decode", "n": 3, "tokens": 373, "chunks": 372, "seconds": 2.4677398754283786, "tok_s": 150.74522388038324, "head": "# Proof that $\\sqrt{3}$ is Irrational\n\n## Setup\n\nAssume for contradiction that $"}
+{"engine": "ours2", "kind": "decode", "n": 4, "tokens": 198, "chunks": 197, "seconds": 2.196339875459671, "tok_s": 89.69467895253231, "head": "**Subject:** Leaking Kitchen Tap \u2013 Request for Repair\n\nDear [Landlord's Name],\n\n"}
+{"engine": "ours2", "kind": "decode", "n": 5, "tokens": 315, "chunks": 314, "seconds": 4.725815917365253, "tok_s": 66.44355292092332, "head": "# The Bottle at Low Tide\n\nThe morning after the storm, Maren found it wedged bet"}
+{"engine": "ours2", "kind": "decode", "n": 6, "tokens": 425, "chunks": 424, "seconds": 3.5038387924432755, "tok_s": 121.01013348971426, "head": "```json\n[\n  { \"name\": \"Maren Solberg\", \"age\": 34, \"role\": \"Data Analyst\", \"city\""}
+{"engine": "ours2", "kind": "decode", "n": 7, "tokens": 512, "chunks": 512, "seconds": 7.661006834357977, "tok_s": 66.70141549910572, "head": "# \u7b2c\u4e00\u6b21\u4e16\u754c\u5927\u6218\u7684\u516b\u5927\u4e3b\u8981\u539f\u56e0\n\n## \u4e00\u3001\u519b\u56fd\u4e3b\u4e49\u4e0e\u519b\u5907\u7ade\u8d5b\n19\u4e16\u7eaa\u672b\u81f320\u4e16\u7eaa\u521d\uff0c\u6b27\u6d32\u5217\u5f3a\u7eb7\u7eb7\u6269\u5145\u519b\u5907\u3001\u53d1\u5c55\u519b\u4e8b\u529b\u91cf\u3002\u5fb7\u56fd\u4e0e\u82f1\u56fd\u5c55\u5f00\u6fc0\u70c8\u7684\u6d77\u519b\u519b\u5907\u7ade\u8d5b\uff0c"}
+{"engine": "llamacppub", "kind": "prefill", "want": 512, "prompt_tokens": 548, "ttft": 0.881229916587472, "tok_s": 621.8581435842627}
+{"engine": "llamacppub", "kind": "prefill", "want": 512, "prompt_tokens": 549, "ttft": 0.8734500417485833, "tok_s": 628.5419586230049}
+{"engine": "llamacppub", "kind": "prefill", "want": 2048, "prompt_tokens": 2080, "ttft": 3.8391450000926852, "tok_s": 541.7872989818786}
+{"engine": "llamacppub", "kind": "prefill", "want": 2048, "prompt_tokens": 2084, "ttft": 3.4841408748179674, "tok_s": 598.1388453785987}
+{"engine": "llamacppub", "kind": "prefill", "want": 4096, "prompt_tokens": 4133, "ttft": 7.220914375036955, "tok_s": 572.3651860888945}
+{"engine": "llamacppub", "kind": "prefill", "want": 4096, "prompt_tokens": 4132, "ttft": 6.645163083449006, "tok_s": 621.8056574550445}
+{"engine": "llamacppub", "kind": "prefill", "want": 8192, "prompt_tokens": 8229, "ttft": 12.763732875697315, "tok_s": 644.7173472008618}
+{"engine": "llamacppub", "kind": "prefill", "want": 8192, "prompt_tokens": 8228, "ttft": 12.610158707946539, "tok_s": 652.489805288094}
+{"engine": "llamacppub", "kind": "prefill", "want": 16384, "prompt_tokens": 16421, "ttft": 25.181786542758346, "tok_s": 652.0982922366273}
+{"engine": "llamacppub", "kind": "prefill", "want": 16384, "prompt_tokens": 16421, "ttft": 25.153216083534062, "tok_s": 652.8389827155981}
+{"engine": "llamacppub", "kind": "prefill", "want": 32768, "prompt_tokens": 32806, "ttft": 51.07520804181695, "tok_s": 642.3077116619995}
+{"engine": "llamacppub", "kind": "prefill", "want": 32768, "prompt_tokens": 32806, "ttft": 51.14520179107785, "tok_s": 641.4286942108208}
+{"engine": "llamacppub", "kind": "decode", "n": 0, "tokens": 512, "chunks": 512, "seconds": 11.382348584011197, "tok_s": 44.894074032999, "head": "# LRU Cache Implementation in Python\n\n```python\nfrom collections import OrderedD"}
+{"engine": "llamacppub", "kind": "decode", "n": 1, "tokens": 512, "chunks": 512, "seconds": 11.109696665778756, "tok_s": 45.99585527605226, "head": "# CSV Parser with Quoted Fields\n\n## The Function\n\n```javascript\n/**\n * Parses a "}
+{"engine": "llamacppub", "kind": "decode", "n": 2, "tokens": 512, "chunks": 508, "seconds": 11.685251833871007, "tok_s": 43.73033694650974, "head": "# B-Tree Node Splitting During Insertion\n\n## Core Concept\n\nWhen a node becomes *"}
+{"engine": "llamacppub", "kind": "decode", "n": 3, "tokens": 433, "chunks": 432, "seconds": 9.440032499842346, "tok_s": 45.76255431400418, "head": "# Proof that $\\sqrt{3}$ is Irrational\n\nWe proceed by **contradiction**.\n\n## Setu"}
+{"engine": "llamacppub", "kind": "decode", "n": 4, "tokens": 215, "chunks": 214, "seconds": 4.748394833877683, "tok_s": 45.067861348261374, "head": "**Subject: Leaking Kitchen Tap \u2014 Request for Repair**\n\nDear [Landlord's Name],\n\n"}
+{"engine": "llamacppub", "kind": "decode", "n": 5, "tokens": 451, "chunks": 450, "seconds": 9.960058292374015, "tok_s": 45.18045846624668, "head": "# The Glass Epistle\n\nMaren found it wedged between two rocks on the tide-washed "}
+{"engine": "llamacppub", "kind": "decode", "n": 6, "tokens": 420, "chunks": 419, "seconds": 9.322913457639515, "tok_s": 44.9430322295502, "head": "```json\n[\n  { \"name\": \"Elara Voss\", \"age\": 34, \"role\": \"Data Scientist\", \"city\":"}
+{"engine": "llamacppub", "kind": "decode", "n": 7, "tokens": 512, "chunks": 511, "seconds": 11.358990708366036, "tok_s": 44.986391231365495, "head": "# \u7b2c\u4e00\u6b21\u4e16\u754c\u5927\u6218\u7684\u516b\u5927\u4e3b\u8981\u539f\u56e0\n\n## \u4e00\u3001\u519b\u56fd\u4e3b\u4e49\u4e0e\u519b\u4e8b\u7ade\u8d5b\n19\u4e16\u7eaa\u672b\u81f320\u4e16\u7eaa\u521d\uff0c\u6b27\u6d32\u5217\u5f3a\u5927\u529b\u6269\u5145\u519b\u5907\uff0c\u5c24\u5176\u662f\u5fb7\u56fd\u4e0e\u82f1\u56fd\u4e4b\u95f4\u7684\u6d77\u519b\u519b\u5907\u7ade\u8d5b\u6025\u5267\u5347\u7ea7\u3002\u5404\u56fd"}
+{"engine": "ours3", "kind": "prefill", "want": 512, "prompt_tokens": 548, "ttft": 0.6007431671023369, "tok_s": 912.2034673207493}
+{"engine": "ours3", "kind": "prefill", "want": 512, "prompt_tokens": 549, "ttft": 0.6018905835226178, "tok_s": 912.125916286859}
+{"engine": "ours3", "kind": "prefill", "want": 2048, "prompt_tokens": 2080, "ttft": 1.8145750416442752, "tok_s": 1146.2738945837204}
+{"engine": "ours3", "kind": "prefill", "want": 2048, "prompt_tokens": 2084, "ttft": 1.8781834999099374, "tok_s": 1109.582743166433}
+{"engine": "ours3", "kind": "prefill", "want": 4096, "prompt_tokens": 4133, "ttft": 3.282041499391198, "tok_s": 1259.277190969904}
+{"engine": "ours3", "kind": "prefill", "want": 4096, "prompt_tokens": 4132, "ttft": 3.27074820920825, "tok_s": 1263.3195023594412}
+{"engine": "ours3", "kind": "prefill", "want": 8192, "prompt_tokens": 8229, "ttft": 6.7725527081638575, "tok_s": 1215.0514517340696}
+{"engine": "ours3", "kind": "prefill", "want": 8192, "prompt_tokens": 8228, "ttft": 6.759239207953215, "tok_s": 1217.2967617891934}
+{"engine": "ours3", "kind": "prefill", "want": 16384, "prompt_tokens": 16421, "ttft": 13.84225245937705, "tok_s": 1186.2953697883215}
+{"engine": "ours3", "kind": "prefill", "want": 16384, "prompt_tokens": 16421, "ttft": 13.717422333545983, "tok_s": 1197.0907945177435}
+{"engine": "ours3", "kind": "prefill", "want": 32768, "prompt_tokens": 32806, "ttft": 28.486752457916737, "tok_s": 1151.6230236656163}
+{"engine": "ours3", "kind": "prefill", "want": 32768, "prompt_tokens": 32806, "ttft": 28.261544208973646, "tok_s": 1160.7999816791112}
+{"engine": "ours3", "kind": "decode", "n": 0, "tokens": 512, "chunks": 512, "seconds": 3.577315957285464, "tok_s": 142.84452536525643, "head": "# LRU Cache Implementation in Python\n\n```python\nfrom collections import OrderedD"}
+{"engine": "ours3", "kind": "decode", "n": 1, "tokens": 512, "chunks": 512, "seconds": 3.709581833332777, "tok_s": 137.75137548075207, "head": "# CSV Parser with Quoted Fields\n\n## The Function\n\n```javascript\n/**\n * Parses a "}
+{"engine": "ours3", "kind": "decode", "n": 2, "tokens": 512, "chunks": 512, "seconds": 4.379519082605839, "tok_s": 116.67947789736587, "head": "# B-Tree Node Splitting During Insertion\n\n## Core Concept\n\nWhen a node becomes *"}
+{"engine": "ours3", "kind": "decode", "n": 3, "tokens": 405, "chunks": 401, "seconds": 2.6853753328323364, "tok_s": 150.4445188948282, "head": "# Proof that \u221a3 is Irrational\n\nWe proceed by **contradiction**.\n\n## Setup\n\nAssum"}
+{"engine": "ours3", "kind": "decode", "n": 4, "tokens": 208, "chunks": 207, "seconds": 2.2136984998360276, "tok_s": 93.50866887036914, "head": "**Subject:** Leaking Kitchen Tap \u2013 Request for Repair\n\nDear [Landlord's Name],\n\n"}
+{"engine": "ours3", "kind": "decode", "n": 5, "tokens": 432, "chunks": 431, "seconds": 5.939427500590682, "tok_s": 72.56591648894386, "head": "# The Bottle at Low Tide\n\nMaren found it wedged between two rocks at the base of"}
+{"engine": "ours3", "kind": "decode", "n": 6, "tokens": 424, "chunks": 423, "seconds": 3.2735192496329546, "tok_s": 129.21872997918956, "head": "```json\n[\n  { \"name\": \"Maren Solberg\", \"age\": 34, \"role\": \"Data Scientist\", \"cit"}
+{"engine": "ours3", "kind": "decode", "n": 7, "tokens": 512, "chunks": 512, "seconds": 8.260415916331112, "tok_s": 61.861291873903866, "head": "# \u7b2c\u4e00\u6b21\u4e16\u754c\u5927\u6218\u7684\u516b\u5927\u4e3b\u8981\u539f\u56e0\n\n## \u4e00\u3001\u519b\u56fd\u4e3b\u4e49\u4e0e\u519b\u5907\u7ade\u8d5b\n19\u4e16\u7eaa\u672b\u81f320\u4e16\u7eaa\u521d\uff0c\u6b27\u6d32\u5217\u5f3a\u7eb7\u7eb7\u6269\u5145\u519b\u5907\u3001\u53d1\u5c55\u519b\u4e8b\u529b\u91cf\u3002\u5fb7\u56fd\u4e0e\u82f1\u56fd\u5c55\u5f00\u6fc0\u70c8\u7684\u6d77\u519b\u519b\u5907\u7ade\u8d5b\uff0c"}
+{"engine": "mlx2", "kind": "prefill", "want": 512, "prompt_tokens": 548, "ttft": 1.362857500091195, "tok_s": 402.0963306606382}
+{"engine": "mlx2", "kind": "prefill", "want": 512, "prompt_tokens": 549, "ttft": 1.1337139587849379, "tok_s": 484.24913157847396}
+{"engine": "mlx2", "kind": "prefill", "want": 2048, "prompt_tokens": 2080, "ttft": 4.180536582134664, "tok_s": 497.54378633804737}
+{"engine": "mlx2", "kind": "prefill", "want": 2048, "prompt_tokens": 2084, "ttft": 4.048976334743202, "tok_s": 514.6979946802217}
+{"engine": "mlx2", "kind": "prefill", "want": 4096, "prompt_tokens": 4133, "ttft": 8.187287457287312, "tok_s": 504.8069976242637}
+{"engine": "mlx2", "kind": "prefill", "want": 4096, "prompt_tokens": 4132, "ttft": 8.120205792598426, "tok_s": 508.8540987183257}
+{"engine": "mlx2", "kind": "prefill", "want": 8192, "prompt_tokens": 8229, "ttft": 16.482296459376812, "tok_s": 499.26295284650735}
+{"engine": "mlx2", "kind": "prefill", "want": 8192, "prompt_tokens": 8228, "ttft": 16.444854082539678, "tok_s": 500.3388876971598}
+{"engine": "mlx2", "kind": "prefill", "want": 16384, "prompt_tokens": 16421, "ttft": 33.22588345874101, "tok_s": 494.22312638853225}
+{"engine": "mlx2", "kind": "prefill", "want": 16384, "prompt_tokens": 16421, "ttft": 33.2125194594264, "tok_s": 494.42199108262406}
+{"engine": "mlx2", "kind": "prefill", "want": 32768, "prompt_tokens": 32806, "ttft": 67.20499179139733, "tok_s": 488.1482628824512}
+{"engine": "mlx2", "kind": "prefill", "want": 32768, "prompt_tokens": 32806, "ttft": 67.14751637447625, "tok_s": 488.5660970249979}
+{"engine": "mlx2", "kind": "decode", "n": 0, "tokens": 512, "chunks": 512, "seconds": 11.397914292290807, "tok_s": 44.83276386326439, "head": "# LRU Cache in Python\n\n```python\nfrom collections import OrderedDict\nfrom typing"}
+{"engine": "mlx2", "kind": "decode", "n": 1, "tokens": 512, "chunks": 512, "seconds": 11.395773082971573, "tok_s": 44.84118771753843, "head": "# CSV Parser in JavaScript\n\n## Implementation\n\n```javascript\n/**\n * Parses a CSV"}
+{"engine": "mlx2", "kind": "decode", "n": 2, "tokens": 512, "chunks": 509, "seconds": 11.40575495827943, "tok_s": 44.80194444551567, "head": "# B-Tree Node Splitting During Insertion\n\n## Core Concept\n\nA B-tree is a self-ba"}
+{"engine": "mlx2", "kind": "decode", "n": 3, "tokens": 366, "chunks": 365, "seconds": 8.090436374768615, "tok_s": 45.114995420804966, "head": "# Proof that \u221a3 is irrational\n\n**Proof by contradiction.**\n\nAssume \u221a3 is rationa"}
+{"engine": "mlx2", "kind": "decode", "n": 4, "tokens": 204, "chunks": 203, "seconds": 4.481580457650125, "tok_s": 45.29652026072096, "head": "**Subject: Leaking Tap in the Kitchen \u2013 Request for Repair**\n\nDear [Landlord's N"}
+{"engine": "mlx2", "kind": "decode", "n": 5, "tokens": 512, "chunks": 512, "seconds": 11.404141374863684, "tok_s": 44.80828351762766, "head": "# The Keeper's Letter\n\nMarek had not spoken above a murmur in three years. The l"}
+{"engine": "mlx2", "kind": "decode", "n": 6, "tokens": 419, "chunks": 418, "seconds": 9.30689604114741, "tok_s": 44.912933179005016, "head": "```json\n[\n  { \"name\": \"Maren Solberg\", \"age\": 34, \"role\": \"Data Scientist\", \"cit"}
+{"engine": "mlx2", "kind": "decode", "n": 7, "tokens": 512, "chunks": 511, "seconds": 11.460459833033383, "tok_s": 44.58808873681531, "head": "# \u7b2c\u4e00\u6b21\u4e16\u754c\u5927\u6218\u7684\u516b\u5927\u4e3b\u8981\u539f\u56e0\n\n## \u4e00\u3001\u519b\u56fd\u4e3b\u4e49\u4e0e\u6269\u519b\u7ade\u8d5b\n19\u4e16\u7eaa\u672b20\u4e16\u7eaa\u521d\uff0c\u6b27\u6d32\u5217\u5f3a\u7eb7\u7eb7\u5927\u5e45\u6269\u5145\u519b\u5907\uff0c\u5efa\u7acb\u5f3a\u5927\u7684\u5e38\u5907\u519b\u548c\u6d77\u519b\u529b\u91cf\u3002\u5fb7\u56fd\u4e0e\u82f1\u56fd\u4e4b\u95f4\u7684\u6d77"}
+{"engine": "llamacppub2", "kind": "prefill", "want": 512, "prompt_tokens": 548, "ttft": 0.8758545415475965, "tok_s": 625.6746685719162}
+{"engine": "llamacppub2", "kind": "prefill", "want": 512, "prompt_tokens": 549, "ttft": 0.8742394587025046, "tok_s": 627.9744005318564}
+{"engine": "llamacppub2", "kind": "prefill", "want": 2048, "prompt_tokens": 2080, "ttft": 3.7523331250995398, "tok_s": 554.3217861140255}
+{"engine": "llamacppub2", "kind": "prefill", "want": 2048, "prompt_tokens": 2084, "ttft": 3.4701948752626777, "tok_s": 600.5426423904366}
+{"engine": "llamacppub2", "kind": "prefill", "want": 4096, "prompt_tokens": 4133, "ttft": 7.233231166377664, "tok_s": 571.3905590645969}
+{"engine": "llamacppub2", "kind": "prefill", "want": 4096, "prompt_tokens": 4132, "ttft": 6.653742790222168, "tok_s": 621.003866586498}
+{"engine": "llamacppub2", "kind": "prefill", "want": 8192, "prompt_tokens": 8229, "ttft": 12.718009000644088, "tok_s": 647.0352395239894}
+{"engine": "llamacppub2", "kind": "prefill", "want": 8192, "prompt_tokens": 8228, "ttft": 12.582376167178154, "tok_s": 653.9305367028533}
+{"engine": "llamacppub2", "kind": "prefill", "want": 16384, "prompt_tokens": 16421, "ttft": 25.21190791670233, "tok_s": 651.3192121061751}
+{"engine": "llamacppub2", "kind": "prefill", "want": 16384, "prompt_tokens": 16421, "ttft": 25.035820624791086, "tok_s": 655.9002097873924}
+{"engine": "llamacppub2", "kind": "prefill", "want": 32768, "prompt_tokens": 32806, "ttft": 51.078884792514145, "tok_s": 642.2614771888652}
+{"engine": "llamacppub2", "kind": "prefill", "want": 32768, "prompt_tokens": 32806, "ttft": 50.94590179249644, "tok_s": 643.9379586138139}
+{"engine": "llamacppub2", "kind": "decode", "n": 0, "tokens": 512, "chunks": 512, "seconds": 10.970777292735875, "tok_s": 46.578285782754016, "head": "# LRU Cache in Python\n\n```python\nfrom collections import OrderedDict\nfrom typing"}
+{"engine": "llamacppub2", "kind": "decode", "n": 1, "tokens": 512, "chunks": 512, "seconds": 10.946341666392982, "tok_s": 46.682262948986114, "head": "# CSV Parser with Quoted Fields\n\n## The Function\n\n```javascript\n/**\n * Parses a "}
+{"engine": "llamacppub2", "kind": "decode", "n": 2, "tokens": 512, "chunks": 508, "seconds": 11.296510333195329, "tok_s": 45.235208478356576, "head": "# B-Tree Node Splitting During Insertion\n\n## Core Concept\n\nWhen a node becomes *"}
+{"engine": "llamacppub2", "kind": "decode", "n": 3, "tokens": 396, "chunks": 392, "seconds": 8.740145625546575, "tok_s": 45.193754992531744, "head": "# Proof that \u221a3 is Irrational\n\nWe proceed by **contradiction**.\n\n## Setup\n\nAssum"}
+{"engine": "llamacppub2", "kind": "decode", "n": 4, "tokens": 194, "chunks": 193, "seconds": 4.100034000352025, "tok_s": 47.07278036802358, "head": "**Subject:** Leaking Kitchen Tap \u2013 Request for Repair\n\nDear [Landlord's Name],\n\n"}
+{"engine": "llamacppub2", "kind": "decode", "n": 5, "tokens": 386, "chunks": 385, "seconds": 8.180239000357687, "tok_s": 47.06463955187196, "head": "# The Bottle at Low Tide\n\nThe morning after the storm, Maren found it wedged bet"}
+{"engine": "llamacppub2", "kind": "decode", "n": 6, "tokens": 432, "chunks": 431, "seconds": 9.215901208110154, "tok_s": 46.76699437931393, "head": "```json\n[\n  { \"name\": \"Maren Solberg\", \"age\": 34, \"role\": \"Data Engineer\", \"city"}
+{"engine": "llamacppub2", "kind": "decode", "n": 7, "tokens": 512, "chunks": 511, "seconds": 10.980886625126004, "tok_s": 46.53540442087356, "head": "# \u7b2c\u4e00\u6b21\u4e16\u754c\u5927\u6218\u7684\u516b\u5927\u4e3b\u8981\u539f\u56e0\n\n## \u4e00\u3001\u519b\u56fd\u4e3b\u4e49\u4e0e\u519b\u4e8b\u7ade\u8d5b\n19\u4e16\u7eaa\u672b\u81f320\u4e16\u7eaa\u521d\uff0c\u6b27\u6d32\u5217\u5f3a\u7eb7\u7eb7\u6269\u5145\u519b\u5907\u3001\u53d1\u5c55\u519b\u4e8b\u529b\u91cf\uff0c\u5c24\u5176\u82f1\u5fb7\u4e4b\u95f4\u5c55\u5f00\u6fc0\u70c8\u7684\u6d77\u519b\u519b\u5907\u7ade\u8d5b"}
+{"engine": "mlx3", "kind": "prefill", "want": 512, "prompt_tokens": 548, "ttft": 1.1153450421988964, "tok_s": 491.3277768461866}
+{"engine": "mlx3", "kind": "prefill", "want": 512, "prompt_tokens": 549, "ttft": 1.1168902926146984, "tok_s": 491.54335356856075}
+{"engine": "mlx3", "kind": "prefill", "want": 2048, "prompt_tokens": 2080, "ttft": 3.952329291962087, "tok_s": 526.2719389880109}
+{"engine": "mlx3", "kind": "prefill", "want": 2048, "prompt_tokens": 2084, "ttft": 3.976414207369089, "tok_s": 524.0902711135908}
+{"engine": "mlx3", "kind": "prefill", "want": 4096, "prompt_tokens": 4133, "ttft": 8.133109292015433, "tok_s": 508.1697357808182}
+{"engine": "mlx3", "kind": "prefill", "want": 4096, "prompt_tokens": 4132, "ttft": 8.14115908369422, "tok_s": 507.54443655030747}
+{"engine": "mlx3", "kind": "prefill", "want": 8192, "prompt_tokens": 8229, "ttft": 16.45086804125458, "tok_s": 500.2167654231842}
+{"engine": "mlx3", "kind": "prefill", "want": 8192, "prompt_tokens": 8228, "ttft": 16.44470737501979, "tok_s": 500.3433513507624}
+{"engine": "mlx3", "kind": "prefill", "want": 16384, "prompt_tokens": 16421, "ttft": 33.219258083961904, "tok_s": 494.321696122647}
+{"engine": "mlx3", "kind": "prefill", "want": 16384, "prompt_tokens": 16421, "ttft": 33.237570707686245, "tok_s": 494.04934387104936}
+{"engine": "mlx3", "kind": "prefill", "want": 32768, "prompt_tokens": 32806, "ttft": 67.17435975000262, "tok_s": 488.37086236610867}
+{"engine": "mlx3", "kind": "prefill", "want": 32768, "prompt_tokens": 32806, "ttft": 67.12222220841795, "tok_s": 488.75020701989996}
+{"engine": "mlx3", "kind": "decode", "n": 0, "tokens": 512, "chunks": 512, "seconds": 11.51984899956733, "tok_s": 44.35822032208864, "head": "# LRU Cache in Python\n\n```python\nfrom collections import OrderedDict\nfrom typing"}
+{"engine": "mlx3", "kind": "decode", "n": 1, "tokens": 512, "chunks": 512, "seconds": 11.526083041913807, "tok_s": 44.33422856158364, "head": "# CSV Parser in JavaScript\n\n## Implementation\n\n```javascript\n/**\n * Parses a CSV"}
+{"engine": "mlx3", "kind": "decode", "n": 2, "tokens": 512, "chunks": 512, "seconds": 11.611647958867252, "tok_s": 44.007534659175924, "head": "# B-Tree Node Splitting During Insertion\n\n## Core Concept\n\nA B-tree maintains ba"}
+{"engine": "mlx3", "kind": "decode", "n": 3, "tokens": 291, "chunks": 290, "seconds": 6.4964677495881915, "tok_s": 44.639642830272344, "head": "# Proof that \u221a3 is irrational\n\n**Proof by contradiction.**\n\nAssume \u221a3 is rationa"}
+{"engine": "mlx3", "kind": "decode", "n": 4, "tokens": 228, "chunks": 227, "seconds": 5.0953463753685355, "tok_s": 44.550455116720414, "head": "**Subject: Leaking Tap in the Kitchen/Bathroom**\n\nDear [Landlord's Name],\n\nI hop"}
+{"engine": "mlx3", "kind": "decode", "n": 5, "tokens": 451, "chunks": 450, "seconds": 10.112449083477259, "tok_s": 44.499606008919784, "head": "# The Keeper's Errand\n\nMaren found the bottle on a Tuesday, wedged between two r"}
+{"engine": "mlx3", "kind": "decode", "n": 6, "tokens": 429, "chunks": 428, "seconds": 9.636468875221908, "tok_s": 44.41460928707083, "head": "```json\n[\n  { \"name\": \"Maren Solberg\", \"age\": 34, \"role\": \"Data Engineer\", \"city"}
+{"engine": "mlx3", "kind": "decode", "n": 7, "tokens": 512, "chunks": 509, "seconds": 11.532317291013896, "tok_s": 44.3102619452013, "head": "# \u7b2c\u4e00\u6b21\u4e16\u754c\u5927\u6218\u7684\u516b\u5927\u4e3b\u8981\u539f\u56e0\n\n## \u4e00\u3001\u519b\u56fd\u4e3b\u4e49\u4e0e\u519b\u5907\u7ade\u8d5b\n19\u4e16\u7eaa\u672b\u81f320\u4e16\u7eaa\u521d\uff0c\u6b27\u6d32\u5217\u5f3a\u7eb7\u7eb7\u6269\u5145\u519b\u5907\uff0c\u5c24\u5176\u662f\u82f1\u5fb7\u4e4b\u95f4\u7684\u6d77\u519b\u7ade\u8d5b\u6108\u6f14\u6108\u70c8\u3002\u5fb7\u56fd\u63a8\u884c\"\u6d77\u519b"}
+{"engine": "ours4", "kind": "prefill", "want": 512, "prompt_tokens": 548, "ttft": 0.636069375090301, "tok_s": 861.5412429221293}
+{"engine": "ours4", "kind": "prefill", "want": 512, "prompt_tokens": 549, "ttft": 0.6440366255119443, "tok_s": 852.4359923841291}
+{"engine": "ours4", "kind": "prefill", "want": 2048, "prompt_tokens": 2080, "ttft": 1.950213249772787, "tok_s": 1066.55002997356}
+{"engine": "ours4", "kind": "prefill", "want": 2048, "prompt_tokens": 2084, "ttft": 1.9825100414454937, "tok_s": 1051.1926580107042}
+{"engine": "ours4", "kind": "prefill", "want": 4096, "prompt_tokens": 4133, "ttft": 3.526561541482806, "tok_s": 1171.9631009933278}
+{"engine": "ours4", "kind": "prefill", "want": 4096, "prompt_tokens": 4132, "ttft": 3.478997624479234, "tok_s": 1187.6984252377904}
+{"engine": "ours4", "kind": "prefill", "want": 8192, "prompt_tokens": 8229, "ttft": 6.83380008302629, "tok_s": 1204.1616523783146}
+{"engine": "ours4", "kind": "prefill", "want": 8192, "prompt_tokens": 8228, "ttft": 6.779035957530141, "tok_s": 1213.7419024692372}
+{"engine": "ours4", "kind": "prefill", "want": 16384, "prompt_tokens": 16421, "ttft": 13.839508040808141, "tok_s": 1186.5306159424085}
+{"engine": "ours4", "kind": "prefill", "want": 16384, "prompt_tokens": 16421, "ttft": 13.66240504104644, "tok_s": 1201.9113728999994}
+{"engine": "ours4", "kind": "prefill", "want": 32768, "prompt_tokens": 32806, "ttft": 28.392717957496643, "tok_s": 1155.4371106390715}
+{"engine": "ours4", "kind": "prefill", "want": 32768, "prompt_tokens": 32806, "ttft": 28.15340583305806, "tok_s": 1165.258661581854}
+{"engine": "ours4", "kind": "decode", "n": 0, "tokens": 512, "chunks": 512, "seconds": 3.866644541732967, "tok_s": 132.155928605472, "head": "```python\nfrom collections import OrderedDict\n\n\nclass LRUCache:\n    \"\"\"A Least R"}
+{"engine": "ours4", "kind": "decode", "n": 1, "tokens": 512, "chunks": 512, "seconds": 3.385566749610007, "tok_s": 150.93484718883877, "head": "# CSV Parser with Quoted Fields\n\n## The Function\n\n```javascript\n/**\n * Parses a "}
+{"engine": "ours4", "kind": "decode", "n": 2, "tokens": 512, "chunks": 504, "seconds": 4.41377979144454, "tok_s": 115.7737866738386, "head": "# B-Tree Node Splitting During Insertion\n\n## Core Concept\n\nWhen a node becomes *"}
+{"engine": "ours4", "kind": "decode", "n": 3, "tokens": 419, "chunks": 418, "seconds": 2.9337599175050855, "tok_s": 142.4792797481103, "head": "# Proof that $\\sqrt{3}$ is Irrational\n\nWe proceed by **contradiction**.\n\n## Setu"}
+{"engine": "ours4", "kind": "decode", "n": 4, "tokens": 204, "chunks": 203, "seconds": 2.0727092074230313, "tok_s": 97.93945010375425, "head": "**Subject: Leaking Kitchen Tap \u2013 Request for Repair**\n\nDear [Landlord's Name],\n\n"}
+{"engine": "ours4", "kind": "decode", "n": 5, "tokens": 427, "chunks": 426, "seconds": 6.234784167259932, "tok_s": 68.32634275248999, "head": "# The Bottle at Low Tide\n\nThe morning after the storm, Edda found it wedged betw"}
+{"engine": "ours4", "kind": "decode", "n": 6, "tokens": 439, "chunks": 438, "seconds": 3.845069792121649, "tok_s": 113.91210658840045, "head": "```json\n[\n  { \"name\": \"Maren Solti\", \"age\": 34, \"role\": \"Data Analyst\", \"city\": "}
+{"engine": "ours4", "kind": "decode", "n": 7, "tokens": 512, "chunks": 511, "seconds": 8.244533749297261, "tok_s": 61.980460695373594, "head": "# \u7b2c\u4e00\u6b21\u4e16\u754c\u5927\u6218\u7684\u516b\u5927\u4e3b\u8981\u539f\u56e0\n\n## \u4e00\u3001\u519b\u56fd\u4e3b\u4e49\u4e0e\u519b\u5907\u7ade\u8d5b\n19\u4e16\u7eaa\u672b\u81f320\u4e16\u7eaa\u521d\uff0c\u6b27\u6d32\u5217\u5f3a\u7eb7\u7eb7\u6269\u5145\u519b\u5907\u3001\u53d1\u5c55\u519b\u4e8b\u529b\u91cf\u3002\u5fb7\u56fd\u4e0e\u82f1\u56fd\u4e4b\u95f4\u5c55\u5f00\u6fc0\u70c8\u7684\u6d77\u519b\u519b\u5907\u7ade"}

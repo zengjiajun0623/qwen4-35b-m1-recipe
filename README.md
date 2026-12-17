@@ -30,6 +30,15 @@ Writing the answer did not get measurably faster: 106 tok/s before and 108 after
 total for both with four requests at once. Code and maths run at 130 to 180, prose and Chinese at 55 to 105, since
 they accept fewer of the draft model's guesses.
 
+Against other engines on the same laptop (details in [docs/comparison.md](docs/comparison.md)):
+
+| | This recipe | llama.cpp b13418 | MLX (mlx-vlm 0.8.5) |
+| --- | ---: | ---: | ---: |
+| Prompt of 8,192 tokens, tok/s | 1,220 | 614 to 650 | 500 |
+| Writing, tok/s | 103 | 46 | 45 |
+
+Splash writes with its draft model; llama.cpp and MLX ran without one.
+
 ## What you need
 
 - An M1 or M2 Mac with 64 GB of memory. Only an M1 Max with 64 GB was tested. The thresholds were set on that chip,
